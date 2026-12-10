@@ -178,6 +178,46 @@ def check_native_selection(runtime):
     return results
 
 
+def check_hidden_hints(runtime):
+    """Real custom patch, isolated from the user's Rime directory."""
+    runtime.schema("rime_frost")
+    runtime.option("spelling_correction", False)
+    native = runtime.query("nihao")
+    assert native["top1"] == "你好" and all(
+        "［" not in comment for _, comment in native["candidates"]
+    ), native
+    runtime.option("spelling_correction", True)
+    assert runtime.query("nihao") == native, "Exact input must remain unchanged"
+    rows = []
+    for keys, expected in [
+        ("nijao", "你好"), ("zhonggho", "中国"), ("xiexir", "谢谢"),
+        ("nihjao", "你好"), ("woemn", "我们"),
+    ]:
+        # Send actual individual keys and enforce the budget at each step.
+        runtime.clear(runtime.sid)
+        for key in keys:
+            previous = int(runtime.property("qiwo_correction_queries"))
+            assert runtime.simulate(runtime.sid, key.encode())
+            snapshot = runtime.snapshot()
+            queries = int(runtime.property("qiwo_correction_queries")) - previous
+            assert 0 <= queries <= 5, (keys, key, queries)
+        assert snapshot["top1"] == expected and snapshot["preedit"] == keys, snapshot
+        corrections = [
+            c for segment in runtime.inspect()["segments"]
+            for c in segment["candidates"]
+            if c["type"] == "spelling_correction"
+            or c.get("genuine_type") == "spelling_correction"
+        ]
+        assert any(c["text"] == expected for c in corrections), corrections
+        assert all(c["preedit"] == keys and re.fullmatch(r"［[a-z ']+］", c["comment"])
+                   for c in corrections), corrections
+        if keys in ("nijao", "nihjao"):
+            assert next(c for c in corrections if c["text"] == expected)["comment"] == "［ni hao］"
+        rows.append(dict(keys=keys, expected=expected, snapshot=snapshot,
+                         corrections=corrections, passed=True))
+    return rows
+
+
 def worker(args):
     user = args.output_dir / args.worker
     if user.exists():
@@ -201,7 +241,7 @@ def worker(args):
     # State isolation must not inherit a model that may later be bundled locally.
     if target.exists() or target.is_symlink():
         target.unlink()
-    if args.worker == "wanxiang":
+    if args.worker != "offline":
         shutil.copyfile(user / "qiwo_grammar.wanxiang.yaml", user / "qiwo_grammar.yaml")
         target.symlink_to(args.gram)
     else:
@@ -209,10 +249,28 @@ def worker(args):
     # Observer is confined to this sandbox and never installed into Qiwo.app.
     shutil.copy2(FIXTURES / "regression_probe.lua", user / "lua/regression_probe.lua")
     for schema in ("rime_frost", "rime_frost_double_pinyin_flypy"):
-        (user / (schema + ".custom.yaml")).write_text(
-            'patch:\n  "engine/processors/@before 0": lua_processor@*regression_probe\n'
-        )
+        patch = 'patch:\n  "engine/processors/@before 0": lua_processor@*regression_probe\n'
+        if schema == "rime_frost" and args.worker.startswith("hidden"):
+            patch += ('  "translator/spelling_hints": 0\n'
+                      '  "translator/always_show_comments": false\n')
+            if args.worker == "hidden-fallback":
+                # Defense-in-depth: also hide the dedicated decoder's comments.
+                patch += ('  "pinyin_correct/spelling_hints": 0\n'
+                          '  "pinyin_correct/always_show_comments": false\n')
+        (user / (schema + ".custom.yaml")).write_text(patch)
     runtime = Rime(args.lib, user)
+    if args.worker.startswith("hidden"):
+        try:
+            rows = check_hidden_hints(runtime)
+            result = dict(state=args.worker, passed=True, hidden_hints=rows,
+                          librime_version=runtime.version)
+        finally:
+            runtime.close()
+        (args.output_dir / (args.worker + ".json")).write_text(
+            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"{args.worker}: 5/5 hidden-comment recalls PASS", flush=True)
+        return
     result = dict(
         state=args.worker,
         librime_version=runtime.version,
@@ -465,7 +523,7 @@ def main():
         help="fresh artifact directory; default system temporary directory",
     )
     parser.add_argument(
-        "--worker", choices=["offline", "wanxiang"], help=argparse.SUPPRESS
+        "--worker", choices=["offline", "wanxiang", "hidden-hints", "hidden-fallback"], help=argparse.SUPPRESS
     )
     args = parser.parse_args()
     args.lib = find_library(args.lib)
@@ -505,7 +563,7 @@ def main():
         return 1
     print("PASS 1/5 structure validation", flush=True)
     reports = {}
-    for state in ["offline"] + (["wanxiang"] if args.gram else []):
+    for state in ["offline"] + (["wanxiang", "hidden-hints", "hidden-fallback"] if args.gram else []):
         log = args.output_dir / (state + ".stdout.log")
         cmd = [
             sys.executable,
@@ -565,6 +623,7 @@ def main():
                 + (" (native preserved)" if row["native_preserved"] else ""),
                 flush=True,
             )
+        print("PASS hidden hints: main translator patch 5/5; empty auxiliary comments fallback 5/5; <=5 queries/key", flush=True)
         on, base = report["correction_on"], report["baseline"]
         print(
             f"PASS 4/5 correction: {len(report['typos'])}/{len(report['typos'])} typos, correct-input long sentences {on['exact']}/100 ({on['exact_rate']:.2%})",

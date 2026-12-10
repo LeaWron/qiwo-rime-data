@@ -1,4 +1,4 @@
--- Lazy script_translator@pinyin_correct: both the saved option and an installed
+-- Bounded exact-decoder correction: both the saved option and an installed
 -- Wanxiang model are required. File checks and syllable loading happen at init
 -- only; the disabled/unavailable path never constructs or queries a decoder.
 local M = {}
@@ -34,6 +34,26 @@ function M.init(env)
         end
         file:close()
     end
+    -- A small static lexical prior keeps common complete words inside the hard
+    -- decoder budget. Read once, never perform dictionary I/O while typing.
+    env.word_weights = {}
+    local buckets = {}
+    local words = open_data("cn_dicts/base.dict.yaml")
+    if words then
+        for line in words:lines() do
+            local code, weight = line:match("^[^#\t]+\t([a-z ]+)\t(%d+)")
+            if code and tonumber(weight) >= 1000 then
+                code = compact(code)
+                local key = code:sub(1,2)
+                buckets[key] = buckets[key] or {}
+                table.insert(buckets[key], code .. "\t" .. weight .. "\n")
+            end
+        end
+        words:close()
+    end
+    -- Packed immutable strings avoid hundreds of thousands of live Lua objects:
+    -- librime-lua runs a full GC when a translation coroutine is destroyed.
+    for key, rows in pairs(buckets) do env.word_weights[key] = "\n" .. table.concat(rows) end
     -- Physical QWERTY layout, including diagonal neighbors absent from librime's
     -- horizontal-only map. Shared by substitution and adjacent extra-key guards.
     local positions = {}
@@ -50,17 +70,70 @@ function M.init(env)
         end
     end
 end
-local function one_neighbor(input, code, env)
-    if #input ~= #code then return false end
-    local changes = 0
-    for i = 1, #input do
-        local a, b = input:sub(i,i), code:sub(i,i)
-        if a ~= b then
-            if not env.neighbors[a] or not env.neighbors[a][b] then return false end
-            changes = changes + 1
+-- Minimum syllable counts at every complete prefix/suffix boundary. No decoder.
+local function boundaries(input, syllables)
+    local n, pref, suff = #input, {[0]=0}, {[#input+1]=0}
+    for i = 1, n do
+        for size = 1, math.min(6, i) do
+            local previous = pref[i-size]
+            if previous and syllables[input:sub(i-size+1,i)] then
+                pref[i] = math.min(pref[i] or math.huge, previous+1)
+            end
         end
     end
-    return changes == 1
+    for i = n, 1, -1 do
+        for size = 1, math.min(6,n-i+1) do
+            local following = suff[i+size]
+            if following and syllables[input:sub(i,i+size-1)] then
+                suff[i] = math.min(suff[i] or math.huge, following+1)
+            end
+        end
+    end
+    return pref, suff
+end
+local function is_complete_pinyin(input, env)
+    local pref = boundaries(input, env.syllables)
+    return pref[#input]
+end
+-- Comments are presentation, not a correctness prerequisite. Prefer the actual
+-- decoder spelling; reconstruct only a complete, character-aligned exact code.
+local function candidate_spelling(cand, env, code)
+    local comment = canonical(cand)
+    if comment then return comment end
+    local tokens = {}
+    local preedit = cand.preedit or ""
+    if preedit:match("^[a-z ']+$") then
+        for syllable in preedit:gmatch("[^ ']+") do
+            if not env.syllables[syllable] then tokens = {}; break end
+            tokens[#tokens+1] = syllable
+        end
+        if #tokens > 0 then return table.concat(tokens, " ") end
+    end
+    if not code then return end
+    local pref = boundaries(code, env.syllables)
+    if not pref[#code] or pref[#code] ~= utf8.len(cand.text) then return end
+    local position = #code
+    while position > 0 do
+        for size = 1, math.min(6,position) do
+            local syllable = code:sub(position-size+1,position)
+            if pref[position-size] == pref[position]-1 and env.syllables[syllable] then
+                table.insert(tokens,1,syllable)
+                position = position-size
+                break
+            end
+        end
+    end
+    return table.concat(tokens, " ")
+end
+local function word_weight(code, env)
+    local bucket = env.word_weights[code:sub(1,2)] or ""
+    local weight, offset = 0, 1
+    while true do
+        local _, finish = bucket:find("\n" .. code .. "\t", offset, true)
+        if not finish then return weight end
+        weight = math.max(weight, tonumber(bucket:match("^(%d+)", finish+1)) or 0)
+        offset = finish+1
+    end
 end
 local function first(translation)
     if translation then for cand in translation:iter() do return cand end end
@@ -72,7 +145,7 @@ local function strong_exact(cand, finish, input, env)
     local leading = (cand.preedit or ""):match("^([a-z]+)")
     if (cand.type == "phrase" or cand.type == "user_phrase") and leading and (leading:match("^[bpmfdtnlgkhjqxzcsryw]$") or leading == "zh" or leading == "ch" or leading == "sh") then return true end
     if (cand.type == "phrase" or cand.type == "user_phrase") and cand.quality >= 2 then
-        local spelling = canonical(cand)
+        local spelling = candidate_spelling(cand, env, input)
         -- Preserve complete native spellings (including existing same-length
         -- algebra aliases). An interior initial expanded to a longer spelling
         -- is not a strong exact match: ni'j'hao must not block deleting extra j.
@@ -91,25 +164,77 @@ function M.func(input, seg, env)
     -- Mixed spans retain native Chinese selection; only correct standalone input.
     if env.engine.context.input:find(env.delimiter, 1, true) then return end
     if not seg:has_tag("abc") or not input:match("^[a-z]+$") or #input < 4 or #input > env.max_length then return end
-    if not env.exact then env.exact = Component.Translator(env.engine, "translator", "script_translator") end
-    local exact = first(env.exact:query(input, seg))
+    local pref_ok, suff_ok = boundaries(input, env.syllables)
+    -- Short strings can be valid syllables yet contain a typo (gong/xu/o).
+    -- Leave complete sentences entirely to the normal translator.
+    if pref_ok[#input] and pref_ok[#input] >= 4 then return end
+    local edits, generated = {}, {}
+    local function propose(code, kind, position)
+        if code == input or generated[code] then return end
+        -- An edit can only repair syllables touching it. Both unchanged sides
+        -- must have a legal boundary within the maximum syllable length.
+        local prefix, suffix = false, false
+        for i = math.max(0,position-6), position-1 do
+            if pref_ok[i] then prefix = true; break end
+        end
+        for i = position+1, math.min(#input+1,position+8) do
+            if suff_ok[i] then suffix = true; break end
+        end
+        if not prefix or not suffix then return end
+        generated[code] = true
+        local count = is_complete_pinyin(code, env)
+        if count then
+            local near = 0
+            for boundary = math.max(0,position-6), position-1 do
+                if pref_ok[boundary] then near = math.max(near,boundary) end
+            end
+            edits[#edits+1] = {code=code,kind=kind,count=count,near=near,weight=word_weight(code,env)}
+        end
+    end
+    for position = 1, #input do
+        for key in pairs(env.neighbors[input:sub(position,position)] or {}) do
+            propose(input:sub(1,position-1)..key..input:sub(position+1), "substitution", position)
+        end
+        if position < #input then
+            local left, right = input:sub(position,position), input:sub(position+1,position+1)
+            if left == right or (env.neighbors[left] and env.neighbors[left][right]) then
+                propose(input:sub(1,position-1)..input:sub(position+1), "insertion", position)
+                propose(input:sub(1,position)..input:sub(position+2), "insertion", position)
+            end
+            if left ~= right then
+                propose(input:sub(1,position-1)..right..left..input:sub(position+2), "transposition", position)
+            end
+        end
+    end
+    if #edits == 0 then return end
+    table.sort(edits, function(a,b)
+        local aw, bw = a.weight, b.weight
+        if (aw > 0) ~= (bw > 0) then return aw > 0 end
+        if a.count ~= b.count then return a.count < b.count end
+        if aw ~= bw then return aw > bw end
+        if a.near ~= b.near then return a.near > b.near end
+        return a.code < b.code
+    end)
+    if not env.exact then env.exact = Component.Translator(env.engine, "pinyin_correct", "script_translator") end
+    local function query(code, query_seg)
+        env.queries = env.queries + 1
+        env.engine.context:set_property("qiwo_correction_queries", tostring(env.queries))
+        return first(env.exact:query(code, query_seg))
+    end
+    local exact = query(input, seg)
     if strong_exact(exact, seg._end, input, env) then return end
-    if not env.correct then env.correct = Component.Translator(env.engine, "pinyin_correct", "script_translator") end
-    env.queries = env.queries + 1
-    env.engine.context:set_property("qiwo_correction_queries", tostring(env.queries))
     local rows, seen = {}, {}
     local function collect(cand, code, kind)
         local finish = code and (seg.start + #code) or seg._end
         if not cand or cand._end ~= finish or cand.type == "completion" then return end
-        local spelling = canonical(cand)
-        if not spelling then return end
-        spelling = compact(spelling)
+        local display = candidate_spelling(cand, env, code)
+        if not display then return end
+        local spelling = compact(display)
         if code and spelling ~= code then return end
-        if not kind and not one_neighbor(input, spelling, env) then return end
         if cand.quality < 2 then return end
         if kind == "insertion" or kind == "transposition" then
             -- Require complete canonical pinyin, not abbreviations or English.
-            for syllable in canonical(cand):gmatch("[^ ']+") do
+            for syllable in display:gmatch("[^ ']+") do
                 if not env.syllables[syllable] then return end
             end
         end
@@ -124,47 +249,15 @@ function M.func(input, seg, env)
             quality = quality + (1 - #code / #input)
         end
         if not seen[cand.text] or quality > seen[cand.text].quality then
-            seen[cand.text] = {cand=cand, quality=quality, spelling=spelling}
+            seen[cand.text] = {cand=cand, quality=quality, spelling=spelling, display=display}
         end
     end
-    local corrected = env.correct:query(input, seg)
-    if corrected then
-        local count = 0
-        for cand in corrected:iter() do
-            collect(cand)
-            count = count + 1
-            if count >= 12 then break end
-        end
-    end
-    -- Exact lookup of single adjacent substitutions fills the native corrector's
-    -- vertical/diagonal gap. Require a full canonical spelling, never an acronym
-    -- or completion; the existing Wanxiang decoder ranks homophones normally.
-    local queried = {}
-    local function query_code(code, kind)
-        if code == input or queried[code] then return end
-        queried[code] = true
-        -- A deletion changes the query's byte span. Only the final Candidate
-        -- consumes the original input; exact lookup must use the shorter span.
-        local query_seg = Segment(seg.start, seg.start + #code)
+    -- One original lookup plus at most four correction lookups: <=5 per key.
+    for index = 1, math.min(4, #edits) do
+        local edit = edits[index]
+        local query_seg = Segment(seg.start, seg.start + #edit.code)
         query_seg.tags = Set({"abc"})
-        collect(first(env.exact:query(code, query_seg)), code, kind)
-    end
-    for position = 1, #input do
-        for key in pairs(env.neighbors[input:sub(position,position)] or {}) do
-            local code = input:sub(1,position-1) .. key .. input:sub(position+1)
-            query_code(code, "substitution")
-        end
-    end
-    for position = 1, #input - 1 do
-        local left, right = input:sub(position,position), input:sub(position+1,position+1)
-        if left == right or (env.neighbors[left] and env.neighbors[left][right]) then
-            -- Either member of a fat-finger adjacent pair may be the extra key.
-            query_code(input:sub(1,position-1) .. input:sub(position+1), "insertion")
-            query_code(input:sub(1,position) .. input:sub(position+2), "insertion")
-        end
-        if left ~= right then
-            query_code(input:sub(1,position-1) .. right .. left .. input:sub(position+2), "transposition")
-        end
+        collect(query(edit.code, query_seg), edit.code, edit.kind)
     end
     for _, row in pairs(seen) do rows[#rows+1] = row end
     table.sort(rows, function(a,b)
@@ -174,12 +267,13 @@ function M.func(input, seg, env)
     end)
     for index, row in ipairs(rows) do
         if index > 4 then break end
-        local clean_spelling = canonical(row.cand) or row.spelling
+        local clean_spelling = row.display
         local candidate = Candidate("spelling_correction", seg.start, seg._end,
                                     row.cand.text, "［" .. clean_spelling .. "］")
         candidate.preedit = input -- Never replace the user's typed spelling.
         candidate.quality = row.quality
-        if exact and exact._end == seg._end and exact.quality > 0 and canonical(exact) and compact(canonical(exact)) == input then
+        local exact_spelling = exact and candidate_spelling(exact, env, input)
+        if exact and exact._end == seg._end and exact.quality > 0 and exact_spelling and compact(exact_spelling) == input then
             candidate.quality = math.min(candidate.quality, exact.quality - 0.01)
         end
         yield(candidate)

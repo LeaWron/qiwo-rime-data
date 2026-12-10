@@ -351,10 +351,15 @@ def check_spelling_correction(parsed: dict[Path, dict]) -> None:
     if translators.count(gate) != 1 or "script_translator@pinyin_correct" in translators:
         fail("全拼必须由 Lua 按需门控 pinyin_correct，不得无条件查询辅助翻译器")
     auxiliary = full.get("pinyin_correct", {})
-    if auxiliary.get("__include") != "translator" or auxiliary.get("enable_correction") is not True:
-        fail("pinyin_correct 必须继承主 translator 并启用纠错")
-    if "dictionary" in auxiliary or auxiliary.get("initial_quality", 99) >= full.get("translator", {}).get("initial_quality", 0):
-        fail("pinyin_correct 必须共用主词典且初始质量略低于主翻译器")
+    if auxiliary.get("__include") != "translator" or auxiliary.get("enable_correction") is not False:
+        fail("pinyin_correct 必须继承主 translator 并显式禁用全图纠错")
+    if "dictionary" in auxiliary or auxiliary.get("initial_quality") != full.get("translator", {}).get("initial_quality"):
+        fail("pinyin_correct 必须共用主词典和精确解码初始质量")
+    if (auxiliary.get("spelling_hints") != 8
+            or auxiliary.get("always_show_comments") is not True
+            or auxiliary.get("enable_user_dict") is not False
+            or auxiliary.get("comment_format") != ["xform/^/［/", "xform/$/］/"]):
+        fail("pinyin_correct 必须显式固定拼音提示、注释格式并禁用用户词典")
     if auxiliary.get("max_input_length") != 24:
         fail("pinyin_correct/max_input_length 应为已验收的 24")
     if (any(sw.get("name") == "spelling_correction" for sw in double.get("switches", []))
