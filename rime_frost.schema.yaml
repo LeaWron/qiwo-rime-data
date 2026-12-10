@@ -53,6 +53,7 @@ switches:
 
   - name: spelling_correction
     states: [ 邻键纠错关, 邻键纠错开 ]
+  - __include: qiwo_platform:/spelling_correction_comment_switch
 
 # 输入引擎
 engine:

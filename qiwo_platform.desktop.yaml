@@ -4,3 +4,11 @@
 # editor: express_editor —— 空格直接上屏、回车上屏原始字母、退格删字母，桌面用户的习惯。
 #   fluid 在桌面上表现为「选词后还要回车」「回车变成上屏候选」，2026-09-10 拍板桌面 express。
 editor: express_editor
+
+# 纠错候选拼音注释：移动端默认隐藏，桌面默认显示。
+spelling_correction_comment_reset: 1
+spelling_correction_comment_switch:
+  name: spelling_correction_comment
+  reset:
+    __include: qiwo_platform:/spelling_correction_comment_reset
+  states: [ 纠错无提示, 纠错显拼音 ]

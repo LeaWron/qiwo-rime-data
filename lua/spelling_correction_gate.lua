@@ -267,9 +267,13 @@ function M.func(input, seg, env)
     end)
     for index, row in ipairs(rows) do
         if index > 4 then break end
-        local clean_spelling = row.display
+        local comment = ""
+        if env.engine.context:get_option("spelling_correction_comment") then
+            comment = row.cand.comment or ""
+            if comment == "" then comment = "［" .. row.display .. "］" end
+        end
         local candidate = Candidate("spelling_correction", seg.start, seg._end,
-                                    row.cand.text, "［" .. clean_spelling .. "］")
+                                    row.cand.text, comment)
         candidate.preedit = input -- Never replace the user's typed spelling.
         candidate.quality = row.quality
         local exact_spelling = exact and candidate_spelling(exact, env, input)

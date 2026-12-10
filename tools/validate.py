@@ -340,6 +340,17 @@ def check_spelling_correction(parsed: dict[Path, dict]) -> None:
     switches = [sw for sw in full.get("switches", []) if sw.get("name") == "spelling_correction"]
     if len(switches) != 1 or switches[0].get("states") != ["邻键纠错关", "邻键纠错开"] or "reset" in switches[0]:
         fail("全拼 spelling_correction 必须有两个状态且不得设置 reset")
+    comment_include = {"__include": "qiwo_platform:/spelling_correction_comment_switch"}
+    if full.get("switches", []).count(comment_include) != 1:
+        fail("全拼纠错注释开关必须经平台层 __include 引入一次")
+    for filename, reset in (("qiwo_platform.yaml", 0), ("qiwo_platform.desktop.yaml", 1)):
+        platform = parsed.get(ROOT / filename, {})
+        switch = platform.get("spelling_correction_comment_switch", {})
+        if (platform.get("spelling_correction_comment_reset") != reset
+                or switch.get("name") != "spelling_correction_comment"
+                or switch.get("reset") != {"__include": "qiwo_platform:/spelling_correction_comment_reset"}
+                or switch.get("states") != ["纠错无提示", "纠错显拼音"]):
+            fail(f"{filename}: 纠错注释开关的平台默认值/引用错误")
     options = parsed.get(ROOT / "default.yaml", {}).get("switcher", {}).get("save_options", [])
     if options.count("spelling_correction") != 1:
         fail("default.yaml: save_options 必须记忆 spelling_correction 一次")

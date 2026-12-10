@@ -275,3 +275,9 @@ D12「全端统一 fluid_editor」在桌面上表现为「空格选词后还要�
 
 - 增加构建期 `tools/stage_distribution.py`：排除可选词库、工具、CI 与万象启用模板，桌面覆盖平台层；清理旧方案及旧细胞包，保留平台专有配置与 OpenCC 数据。
 - 统一回归套件替代阶段临时验收驱动；清除曾入库的 Python 字节码并忽略后续缓存。
+
+### 纠错拼音提示按端默认值（2026-12-10）
+
+- 新增 spelling_correction_comment 独立方案开关；平台层移动端 reset=0、桌面 reset=1。
+- 关闭时仅隐藏纠错候选注释，候选文本、排序与 preedit 不变；开启时保留原注释，缺失注释时仍从规范拼音生成提示。
+- validate 与 librime 回归验证平台 include 编译后的 reset、实际 option 默认值，以及显隐两种状态下的召回与隐藏主翻译器注释场景。
