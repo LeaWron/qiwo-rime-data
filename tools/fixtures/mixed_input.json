@@ -1,0 +1,107 @@
+[
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`useState`guanli",
+    "expected": "我用useState管理"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`vLLM`bushu",
+    "expected": "我用vLLM部署"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "`",
+    "expected": "`"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyongdockeryunxing",
+    "expected": "我用Docker运行"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyonggithubguanlidaima",
+    "expected": "我用GitHub管理代码"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyongpythonxiejiaoben",
+    "expected": "我用Python写脚本"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`x = foo(1, 2);`guanli",
+    "expected": "我用x = foo(1, 2);管理"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`useSta",
+    "expected": "我用useSta"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`useStax{BackSpace}te`guanli",
+    "expected": "我用useState管理"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "aibiancheng",
+    "expected": "AI编程"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`useState`grli",
+    "expected": "我用useState管理"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`vLLM`buuu",
+    "expected": "我用vLLM部署"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "`",
+    "expected": "`"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`x = foo(1, 2);`grli",
+    "expected": "我用x = foo(1, 2);管理"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`useSta",
+    "expected": "我用useSta"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "jbtmwjuhwomfyiqiquiihogo",
+    "expected": "今天晚上我们一起去吃火锅"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "aibmig",
+    "expected": "AI编程"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`",
+    "expected": "我用`"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "woyong`u",
+    "expected": "我用u"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`",
+    "expected": "我用`"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "woys`u",
+    "expected": "我用u"
+  }
+]

@@ -1,0 +1,9 @@
+# 安装 wanxiang-lts-zh-hans.gram 后，将本文件复制覆盖为 qiwo_grammar.yaml 并重新部署。
+grammar:
+  language: wanxiang-lts-zh-hans
+  collocation_max_length: 6
+  collocation_min_length: 2
+  collocation_penalty: -14
+  non_collocation_penalty: -6
+  weak_collocation_penalty: -100
+  rear_penalty: -18

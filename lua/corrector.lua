@@ -82,7 +82,7 @@ end
 function M.func(input, env)
     for cand in input:iter() do
         -- cand.comment 是目前输入的词汇的完整拼音
-        local pinyin = cand.comment:match("^［(.-)］$")
+        local pinyin = cand.type ~= "spelling_correction" and cand:get_genuine().type ~= "spelling_correction" and cand.comment:match("^［(.-)］$")
         if pinyin and #pinyin > 0 then
             local correction_pinyin = pinyin
             if env.delimiter then

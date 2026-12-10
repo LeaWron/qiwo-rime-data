@@ -1,0 +1,52 @@
+[
+  {
+    "schema": "rime_frost",
+    "keys": "zhinengti",
+    "expected": "智能体"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "vingti",
+    "expected": "智能体"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "tishici",
+    "expected": "提示词"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "tiuici",
+    "expected": "提示词"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "shangxiawenchuangkou",
+    "expected": "上下文窗口"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "uhxxwfilkz",
+    "expected": "上下文窗口"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "deepseek",
+    "expected": "DeepSeek"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "deepseek",
+    "expected": "DeepSeek"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "mcp",
+    "expected": "MCP"
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "mcp",
+    "expected": "MCP"
+  }
+]

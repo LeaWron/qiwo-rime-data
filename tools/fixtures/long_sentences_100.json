@@ -1,0 +1,602 @@
+[
+  {
+    "id": 1,
+    "category": "日常口语与社交",
+    "answer": "今天晚上我们一起去吃火锅",
+    "pinyin": "jintianwanshangwomenyiqiquchihuoguo"
+  },
+  {
+    "id": 2,
+    "category": "日常口语与社交",
+    "answer": "你到家以后记得给我发消息",
+    "pinyin": "nidaojiayihoujidegeiwofaxiaoxi"
+  },
+  {
+    "id": 3,
+    "category": "日常口语与社交",
+    "answer": "周末有空的话来我家坐坐",
+    "pinyin": "zhoumoyoukongdehualaiwojiazuozuo"
+  },
+  {
+    "id": 4,
+    "category": "日常口语与社交",
+    "answer": "外面下雨了出门记得带伞",
+    "pinyin": "waimianxiayulechumenjidedaisan"
+  },
+  {
+    "id": 5,
+    "category": "日常口语与社交",
+    "answer": "这家饭店的味道真的不错",
+    "pinyin": "zhejiafandiandeweidaozhendebucuo"
+  },
+  {
+    "id": 6,
+    "category": "日常口语与社交",
+    "answer": "我在地铁站门口等你过来",
+    "pinyin": "wozaiditiezhanmenkoudengniguolai"
+  },
+  {
+    "id": 7,
+    "category": "日常口语与社交",
+    "answer": "明天早上我们几点钟出发",
+    "pinyin": "mingtianzaoshangwomenjidianzhongchufa"
+  },
+  {
+    "id": 8,
+    "category": "日常口语与社交",
+    "answer": "最近工作太忙一直没联系",
+    "pinyin": "zuijingongzuotaimangyizhimeilianxi"
+  },
+  {
+    "id": 9,
+    "category": "日常口语与社交",
+    "answer": "谢谢你今天特意过来帮忙",
+    "pinyin": "xiexienijintianteyiguolaibangmang"
+  },
+  {
+    "id": 10,
+    "category": "日常口语与社交",
+    "answer": "等你忙完我们再慢慢聊吧",
+    "pinyin": "dengnimangwanwomenzaimanmanliaoba"
+  },
+  {
+    "id": 11,
+    "category": "日常口语与社交",
+    "answer": "这件事情我想听听你的意见",
+    "pinyin": "zhejianshiqingwoxiangtingtingnideyijian"
+  },
+  {
+    "id": 12,
+    "category": "日常口语与社交",
+    "answer": "路上有点堵车可能要晚一点",
+    "pinyin": "lushangyoudianduchekenengyaowanyidian"
+  },
+  {
+    "id": 13,
+    "category": "日常口语与社交",
+    "answer": "你先点菜我马上就到餐厅",
+    "pinyin": "nixiandiancaiwomashangjiudaocanting"
+  },
+  {
+    "id": 14,
+    "category": "日常口语与社交",
+    "answer": "有时间记得多陪陪家里人",
+    "pinyin": "youshijianjideduopeipeijialiren"
+  },
+  {
+    "id": 15,
+    "category": "日常口语与社交",
+    "answer": "昨天买的水果已经吃完了",
+    "pinyin": "zuotianmaideshuiguoyijingchiwanle"
+  },
+  {
+    "id": 16,
+    "category": "日常口语与社交",
+    "answer": "我觉得这部电影值得再看一次",
+    "pinyin": "wojuedezhebudianyingzhidezaikanyici"
+  },
+  {
+    "id": 17,
+    "category": "日常口语与社交",
+    "answer": "晚上睡觉之前别忘了关窗",
+    "pinyin": "wanshangshuijuezhiqianbiewangleguanchuang"
+  },
+  {
+    "id": 18,
+    "category": "日常口语与社交",
+    "answer": "我们下次找个安静的地方聊天",
+    "pinyin": "womenxiacizhaogeanjingdedifangliaotian"
+  },
+  {
+    "id": 19,
+    "category": "日常口语与社交",
+    "answer": "你推荐的那本书我已经看完了",
+    "pinyin": "nituijiandenabenshuwoyijingkanwanle"
+  },
+  {
+    "id": 20,
+    "category": "日常口语与社交",
+    "answer": "这几天降温你要注意保暖",
+    "pinyin": "zhejitianjiangwenniyaozhuyibaonuan"
+  },
+  {
+    "id": 21,
+    "category": "办公技术与人工智能",
+    "answer": "请把最新的会议纪要发给我",
+    "pinyin": "qingbazuixindehuiyijiyaofageiwo"
+  },
+  {
+    "id": 22,
+    "category": "办公技术与人工智能",
+    "answer": "这个问题需要进一步分析原因",
+    "pinyin": "zhegewentixuyaojinyibufenxiyuanyin"
+  },
+  {
+    "id": 23,
+    "category": "办公技术与人工智能",
+    "answer": "我们先确认需求再开始开发",
+    "pinyin": "womenxianquerenxuqiuzaikaishikaifa"
+  },
+  {
+    "id": 24,
+    "category": "办公技术与人工智能",
+    "answer": "服务器重启以后还是无法连接",
+    "pinyin": "fuwuqichongqiyihouhaishiwufalianjie"
+  },
+  {
+    "id": 25,
+    "category": "办公技术与人工智能",
+    "answer": "请在下班之前提交测试报告",
+    "pinyin": "qingzaixiabanzhiqiantijiaoceshibaogao"
+  },
+  {
+    "id": 26,
+    "category": "办公技术与人工智能",
+    "answer": "这个版本修复了几个已知问题",
+    "pinyin": "zhegebanbenxiufulejigeyizhiwenti"
+  },
+  {
+    "id": 27,
+    "category": "办公技术与人工智能",
+    "answer": "人工智能可以帮助我们提高效率",
+    "pinyin": "rengongzhinengkeyibangzhuwomentigaoxiaolv"
+  },
+  {
+    "id": 28,
+    "category": "办公技术与人工智能",
+    "answer": "模型生成的内容需要人工审核",
+    "pinyin": "moxingshengchengdeneirongxuyaorengongshenhe"
+  },
+  {
+    "id": 29,
+    "category": "办公技术与人工智能",
+    "answer": "数据库连接超时导致请求失败",
+    "pinyin": "shujukulianjiechaoshidaozhiqingqiushibai"
+  },
+  {
+    "id": 30,
+    "category": "办公技术与人工智能",
+    "answer": "我们需要优化长句输入的体验",
+    "pinyin": "womenxuyaoyouhuachangjushurudetiyan"
+  },
+  {
+    "id": 31,
+    "category": "办公技术与人工智能",
+    "answer": "代码合并之前必须通过测试",
+    "pinyin": "daimahebingzhiqianbixutongguoceshi"
+  },
+  {
+    "id": 32,
+    "category": "办公技术与人工智能",
+    "answer": "请检查配置文件中的路径设置",
+    "pinyin": "qingjianchapeizhiwenjianzhongdelujingshezhi"
+  },
+  {
+    "id": 33,
+    "category": "办公技术与人工智能",
+    "answer": "这次更新主要改善了搜索速度",
+    "pinyin": "zhecigengxinzhuyaogaishanlesousuosudu"
+  },
+  {
+    "id": 34,
+    "category": "办公技术与人工智能",
+    "answer": "训练数据的质量直接影响结果",
+    "pinyin": "xunlianshujudezhiliangzhijieyingxiangjieguo"
+  },
+  {
+    "id": 35,
+    "category": "办公技术与人工智能",
+    "answer": "系统上线以后需要持续监控",
+    "pinyin": "xitongshangxianyihouxuyaochixujiankong"
+  },
+  {
+    "id": 36,
+    "category": "办公技术与人工智能",
+    "answer": "请先备份数据再执行迁移操作",
+    "pinyin": "qingxianbeifenshujuzaizhixingqianyicaozuo"
+  },
+  {
+    "id": 37,
+    "category": "办公技术与人工智能",
+    "answer": "我们下午讨论一下项目的进度",
+    "pinyin": "womenxiawutaolunyixiaxiangmudejindu"
+  },
+  {
+    "id": 38,
+    "category": "办公技术与人工智能",
+    "answer": "接口返回的结果和预期不一致",
+    "pinyin": "jiekoufanhuidejieguoheyuqibuyizhi"
+  },
+  {
+    "id": 39,
+    "category": "办公技术与人工智能",
+    "answer": "这个功能暂时不支持离线使用",
+    "pinyin": "zhegegongnengzanshibuzhichilixianshiyong"
+  },
+  {
+    "id": 40,
+    "category": "办公技术与人工智能",
+    "answer": "我们正在评估新方案的实际效果",
+    "pinyin": "womenzhengzaipingguxinfangandeshijixiaoguo"
+  },
+  {
+    "id": 41,
+    "category": "多音字与断词",
+    "answer": "银行行长正在开会讨论方案",
+    "pinyin": "yinhanghangzhangzhengzaikaihuitaolunfangan"
+  },
+  {
+    "id": 42,
+    "category": "多音字与断词",
+    "answer": "他重新调整了工作的重点",
+    "pinyin": "tachongxintiaozhenglegongzuodezhongdian"
+  },
+  {
+    "id": 43,
+    "category": "多音字与断词",
+    "answer": "音乐老师教我们唱了一首歌",
+    "pinyin": "yinyuelaoshijiaowomenchangleyishouge"
+  },
+  {
+    "id": 44,
+    "category": "多音字与断词",
+    "answer": "这个地方停车需要收费吗",
+    "pinyin": "zhegedifangtingchexuyaoshoufeima"
+  },
+  {
+    "id": 45,
+    "category": "多音字与断词",
+    "answer": "我已经把借来的书还给他了",
+    "pinyin": "woyijingbajielaideshuhuangeitale"
+  },
+  {
+    "id": 46,
+    "category": "多音字与断词",
+    "answer": "孩子长大以后想当一名医生",
+    "pinyin": "haizizhangdayihouxiangdangyimingyisheng"
+  },
+  {
+    "id": 47,
+    "category": "多音字与断词",
+    "answer": "请把这两份文件分别保存",
+    "pinyin": "qingbazheliangfenwenjianfenbiebaocun"
+  },
+  {
+    "id": 48,
+    "category": "多音字与断词",
+    "answer": "大家对这个处理结果很满意",
+    "pinyin": "dajiaduizhegechulijieguohenmanyi"
+  },
+  {
+    "id": 49,
+    "category": "多音字与断词",
+    "answer": "我们计划明天去重庆出差",
+    "pinyin": "womenjihuamingtianquchongqingchuchai"
+  },
+  {
+    "id": 50,
+    "category": "多音字与断词",
+    "answer": "这件衣服穿着感觉很舒服",
+    "pinyin": "zhejianyifuchuanzheganjuehenshufu"
+  },
+  {
+    "id": 51,
+    "category": "多音字与断词",
+    "answer": "他为了这个项目付出了很多",
+    "pinyin": "taweilezhegexiangmufuchulehenduo"
+  },
+  {
+    "id": 52,
+    "category": "多音字与断词",
+    "answer": "这条道路通往市中心广场",
+    "pinyin": "zhetiaodaolutongwangshizhongxinguangchang"
+  },
+  {
+    "id": 53,
+    "category": "多音字与断词",
+    "answer": "请把桌上的东西收拾干净",
+    "pinyin": "qingbazhuoshangdedongxishoushiganjing"
+  },
+  {
+    "id": 54,
+    "category": "多音字与断词",
+    "answer": "他们之间的关系非常复杂",
+    "pinyin": "tamenzhijiandeguanxifeichangfuza"
+  },
+  {
+    "id": 55,
+    "category": "多音字与断词",
+    "answer": "这个方案还需要反复研究",
+    "pinyin": "zhegefanganhaixuyaofanfuyanjiu"
+  },
+  {
+    "id": 56,
+    "category": "多音字与断词",
+    "answer": "天气变暖以后花儿都开了",
+    "pinyin": "tianqibiannuanyihouhuaerdoukaile"
+  },
+  {
+    "id": 57,
+    "category": "多音字与断词",
+    "answer": "他把重要的事情又说了一遍",
+    "pinyin": "tabazhongyaodeshiqingyoushuoleyibian"
+  },
+  {
+    "id": 58,
+    "category": "多音字与断词",
+    "answer": "这个数字应该保留两位小数",
+    "pinyin": "zhegeshuziyinggaibaoliuliangweixiaoshu"
+  },
+  {
+    "id": 59,
+    "category": "多音字与断词",
+    "answer": "我们沿着河边慢慢地走回家",
+    "pinyin": "womenyanzhehebianmanmandizouhuijia"
+  },
+  {
+    "id": 60,
+    "category": "多音字与断词",
+    "answer": "你得先了解情况才能做决定",
+    "pinyin": "nideixianliaojieqingkuangcainengzuojueding"
+  },
+  {
+    "id": 61,
+    "category": "成语俗语与书面语",
+    "answer": "只要坚持不懈就一定会有收获",
+    "pinyin": "zhiyaojianchibuxiejiuyidinghuiyoushouhuo"
+  },
+  {
+    "id": 62,
+    "category": "成语俗语与书面语",
+    "answer": "遇到困难的时候不要半途而废",
+    "pinyin": "yudaokunnandeshihoubuyaobantuerfei"
+  },
+  {
+    "id": 63,
+    "category": "成语俗语与书面语",
+    "answer": "事实胜于雄辩行动才是关键",
+    "pinyin": "shishishengyuxiongbianxingdongcaishiguanjian"
+  },
+  {
+    "id": 64,
+    "category": "成语俗语与书面语",
+    "answer": "我们应该实事求是地分析问题",
+    "pinyin": "womenyinggaishishiqiushidefenxiwenti"
+  },
+  {
+    "id": 65,
+    "category": "成语俗语与书面语",
+    "answer": "学而不思则罔思而不学则殆",
+    "pinyin": "xueerbusizewangsierbuxuezedai"
+  },
+  {
+    "id": 66,
+    "category": "成语俗语与书面语",
+    "answer": "这件事情说来容易做起来难",
+    "pinyin": "zhejianshiqingshuolairongyizuoqilainan"
+  },
+  {
+    "id": 67,
+    "category": "成语俗语与书面语",
+    "answer": "俗话说远亲不如近邻",
+    "pinyin": "suhuashuoyuanqinburujinlin"
+  },
+  {
+    "id": 68,
+    "category": "成语俗语与书面语",
+    "answer": "千里之行始于足下贵在坚持",
+    "pinyin": "qianlizhixingshiyuzuxiaguizaijianchi"
+  },
+  {
+    "id": 69,
+    "category": "成语俗语与书面语",
+    "answer": "办法总比困难多不要轻易放弃",
+    "pinyin": "banfazongbikunnanduobuyaoqingyifangqi"
+  },
+  {
+    "id": 70,
+    "category": "成语俗语与书面语",
+    "answer": "实践是检验真理的唯一标准",
+    "pinyin": "shijianshijianyanzhenlideweiyibiaozhun"
+  },
+  {
+    "id": 71,
+    "category": "成语俗语与书面语",
+    "answer": "这个结果完全出乎大家的意料",
+    "pinyin": "zhegejieguowanquanchuhudajiadeyiliao"
+  },
+  {
+    "id": 72,
+    "category": "成语俗语与书面语",
+    "answer": "我们必须未雨绸缪提前做好准备",
+    "pinyin": "womenbixuweiyuchoumoutiqianzuohaozhunbei"
+  },
+  {
+    "id": 73,
+    "category": "成语俗语与书面语",
+    "answer": "经过深思熟虑他终于做出了决定",
+    "pinyin": "jingguoshenshishulvtazhongyuzuochulejueding"
+  },
+  {
+    "id": 74,
+    "category": "成语俗语与书面语",
+    "answer": "任何时候都不能掉以轻心",
+    "pinyin": "renheshihoudoubunengdiaoyiqingxin"
+  },
+  {
+    "id": 75,
+    "category": "成语俗语与书面语",
+    "answer": "只有脚踏实地才能走得更远",
+    "pinyin": "zhiyoujiaotashidicainengzoudegengyuan"
+  },
+  {
+    "id": 76,
+    "category": "成语俗语与书面语",
+    "answer": "他的解释让大家恍然大悟",
+    "pinyin": "tadejieshirangdajiahuangrandawu"
+  },
+  {
+    "id": 77,
+    "category": "成语俗语与书面语",
+    "answer": "这两种方法各有千秋可以互相借鉴",
+    "pinyin": "zheliangzhongfangfageyouqianqiukeyihuxiangjiejian"
+  },
+  {
+    "id": 78,
+    "category": "成语俗语与书面语",
+    "answer": "欲速则不达我们应该循序渐进",
+    "pinyin": "yusuzebudawomenyinggaixunxujianjin"
+  },
+  {
+    "id": 79,
+    "category": "成语俗语与书面语",
+    "answer": "众人拾柴火焰高团结就是力量",
+    "pinyin": "zhongrenshichaihuoyangaotuanjiejiushililiang"
+  },
+  {
+    "id": 80,
+    "category": "成语俗语与书面语",
+    "answer": "这篇文章深入浅出令人受益匪浅",
+    "pinyin": "zhepianwenzhangshenruqianchulingrenshouyifeiqian"
+  },
+  {
+    "id": 81,
+    "category": "长定语与复杂句式",
+    "answer": "昨天你推荐给我的那家餐厅已经关门了",
+    "pinyin": "zuotiannituijiangeiwodenajiacantingyijingguanmenle"
+  },
+  {
+    "id": 82,
+    "category": "长定语与复杂句式",
+    "answer": "我们一直在等待的那个消息终于传来了",
+    "pinyin": "womenyizhizaidengdaidenagexiaoxizhongyuchuanlaile"
+  },
+  {
+    "id": 83,
+    "category": "长定语与复杂句式",
+    "answer": "如果明天天气好的话我们就去公园散步",
+    "pinyin": "ruguomingtiantianqihaodehuawomenjiuqugongyuansanbu"
+  },
+  {
+    "id": 84,
+    "category": "长定语与复杂句式",
+    "answer": "虽然这个问题很复杂但是我们不能放弃",
+    "pinyin": "suiranzhegewentihenfuzadanshiwomenbunengfangqi"
+  },
+  {
+    "id": 85,
+    "category": "长定语与复杂句式",
+    "answer": "那个坐在窗边认真看书的女孩是我妹妹",
+    "pinyin": "nagezuozaichuangbianrenzhenkanshudenvhaishiwomeimei"
+  },
+  {
+    "id": 86,
+    "category": "长定语与复杂句式",
+    "answer": "只要你愿意花时间就一定能够学会",
+    "pinyin": "zhiyaoniyuanyihuashijianjiuyidingnenggouxuehui"
+  },
+  {
+    "id": 87,
+    "category": "长定语与复杂句式",
+    "answer": "因为路上堵车所以他没有按时到达",
+    "pinyin": "yinweilushangduchesuoyitameiyouanshidaoda"
+  },
+  {
+    "id": 88,
+    "category": "长定语与复杂句式",
+    "answer": "我把昨天在会议上讨论的问题整理好了",
+    "pinyin": "wobazuotianzaihuiyishangtaolundewentizhenglihaole"
+  },
+  {
+    "id": 89,
+    "category": "长定语与复杂句式",
+    "answer": "这就是我们去年一起去过的那个地方",
+    "pinyin": "zhejiushiwomenqunianyiqiquguodenagedifang"
+  },
+  {
+    "id": 90,
+    "category": "长定语与复杂句式",
+    "answer": "对于这个尚未解决的问题大家各有看法",
+    "pinyin": "duiyuzhegeshangweijiejuedewentidajiageyoukanfa"
+  },
+  {
+    "id": 91,
+    "category": "长定语与复杂句式",
+    "answer": "即使遇到再大的困难我们也要继续前进",
+    "pinyin": "jishiyudaozaidadekunnanwomenyeyaojixuqianjin"
+  },
+  {
+    "id": 92,
+    "category": "长定语与复杂句式",
+    "answer": "他不仅完成了任务还帮助了其他同事",
+    "pinyin": "tabujinwanchenglerenwuhaibangzhuleqitatongshi"
+  },
+  {
+    "id": 93,
+    "category": "长定语与复杂句式",
+    "answer": "那些曾经帮助过我的人我永远不会忘记",
+    "pinyin": "naxiezengjingbangzhuguowoderenwoyongyuanbuhuiwangji"
+  },
+  {
+    "id": 94,
+    "category": "长定语与复杂句式",
+    "answer": "只有真正理解用户需求才能做好产品",
+    "pinyin": "zhiyouzhenzhenglijieyonghuxuqiucainengzuohaochanpin"
+  },
+  {
+    "id": 95,
+    "category": "长定语与复杂句式",
+    "answer": "随着技术不断进步我们的生活更加方便",
+    "pinyin": "suizhejishubuduanjinbuwomendeshenghuogengjiafangbian"
+  },
+  {
+    "id": 96,
+    "category": "长定语与复杂句式",
+    "answer": "无论最后的结果如何我都会支持你",
+    "pinyin": "wulunzuihoudejieguoruhewodouhuizhichini"
+  },
+  {
+    "id": 97,
+    "category": "长定语与复杂句式",
+    "answer": "她写的那封信让我想起了很多往事",
+    "pinyin": "taxiedenafengxinrangwoxiangqilehenduowangshi"
+  },
+  {
+    "id": 98,
+    "category": "长定语与复杂句式",
+    "answer": "当所有人都离开以后他还在办公室工作",
+    "pinyin": "dangsuoyourendoulikaiyihoutahaizaibangongshigongzuo"
+  },
+  {
+    "id": 99,
+    "category": "长定语与复杂句式",
+    "answer": "为了让更多人了解这个项目我们准备了详细说明",
+    "pinyin": "weileranggengduorenliaojiezhegexiangmuwomenzhunbeilexiangxishuoming"
+  },
+  {
+    "id": 100,
+    "category": "长定语与复杂句式",
+    "answer": "比起那些看起来复杂的方案我更喜欢简单的方法",
+    "pinyin": "biqinaxiekanqilaifuzadefanganwogengxihuanjiandandefangfa"
+  }
+]

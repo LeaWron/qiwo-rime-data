@@ -225,3 +225,53 @@ D12「全端统一 fluid_editor」在桌面上表现为「空格选词后还要�
 模式改为 `^[/v](...)$`；双拼系保持 `^/`（`v` 是声母键），靠 `/` 键恢复可用。
 手机打不出 `/`，两种前缀互不冲突。
 
+
+## Phase 1 WP1 / WP2（2026-12-10）
+
+- 主力方案缩减为白霜全拼、小鹤双拼；删除无保留方案依赖的其他方案、独立词库、混输表和 T9 Lua。
+- 23 个细胞词库分层：默认 idiom/exthot，18 个移至 optional_dicts/cn_dicts_cell，删除 media/computer/music 空壳；可选包启用方法与行数见 optional_dicts/README.md。
+- 修复 en_ext 中 iPhone Air、macOS Tahoe、Turso、MacBook Neo 的 TSV 字段；MacBook Neo 编码为 MacBookNeo。
+- 语法配置独立为 qiwo_grammar.yaml（离线 zh-moqi）与 qiwo_grammar.wanxiang.yaml（万象 LTS 模板）；两方案使用 include，删除无效 grammar_penalty，max_homophones 统一为 8。
+- validate.py 增加语法层、默认词库分层及引用完整性检查；保留许可证、平台层、自动空格、部件回退和双符号前缀定制。
+- 新增 tools/phase1_acceptance.py，以指定 macOS librime 与基准数据在全新目录执行双配置验收；临时结果 PHASE1-VALIDATION.md 已按要求移至外部 scratch 目录。
+
+## Phase 1 WP3 / WP4（2026-12-10）
+
+- 新增 hotwords 人工提词入口（首批 143 条）、中文/英文/全拼混排/小鹤混排生成表、6 个月归档与多音字校订表。中文默认权重 800，去除 base/ext 重复词；英文接入 melt_eng。MCP/Docker/GitHub/Python 为 pinned 常驻开发工具词。
+- 新增 tools/build_hotwords.py：优先 pypinyin，缺少时由仓内字表、Unihan 和基础短语分词注音；提供 --no-pypinyin、--today、显式 --llm 可选清洗，以及可复现 tar.gz / SHA-256 manifest 增量包。无凭证或无服务均回退规则。
+- 新增每周/手动热词 CI，仅提议到独立 PR 分支；本次本地工作未执行 commit、push 或远端工作流。
+- 全拼导入 4,500 条受拼写保护的精选英文，排除全部本地合法拼音与非白名单短词；英文源无逐词频率排名，按人工科技优先级、显式权重和常见词形长度确定性筛选。
+- 小鹤独立词典 rime_frost_flypy 与全拼共用中文表和热词，但绝不导入 en_inline；独立精确英文热词 Lua 候选保证 DeepSeek/MCP 首选，不进入小鹤主解码图。
+- 默认注释关闭 frost_aux / aux_lookup_filter，保留配置及重新改键启用说明。新增可配置分隔符原样混拼 Lua：中文段调用本方案原生 script_translator，英文段保留大小写、空格和标点；支持未闭合预览、退格与单分隔符上屏。
+- 修复既有计算器对小鹤 v 开头普通输入求值为 nil 时产生无效候选的问题，保留有效算式功能。
+- 扩充 validate.py 与自动化测试，新增 tools/phase34_acceptance.py 以真实 librime 验证双方案、替代分隔符、提交行为及无学习中文基准。
+
+## Phase 1 WP5（2026-12-10）
+
+- 全拼新增 spelling_correction 方案选单开关，首次缺省关闭，不设置 reset；default.yaml/save_options 持久记忆。全拼、小鹤主 translator 均显式 enable_correction: false，小鹤不挂纠错开关或辅助翻译器。
+- pinyin_correct 继承主 translator，enable_correction: true、initial_quality: 1.1；由 spelling_correction_gate Lua 按需构造 script_translator@pinyin_correct，未直接注册为无条件引擎翻译器。关闭开关或无万象文件时不构造/查询辅助解码器。
+- Lua 初始化时严格检查 grammar/language=wanxiang-lts-zh-hans 及 user/shared 目录对应 .gram；缓存结果，按键阶段不做文件 I/O。两个条件同时满足才查询邻键候选。
+- 保守短词纠错范围为 4–24 个小写字母、一次 QWERTY 相邻键替换；native corrector 候选经过真实编辑距离过滤，并补足上下排邻键。保护已有精确词、首声母混合简拼和干净完整长句；纠错候选不学习用户词典。歧义同音词继续沿用词频/模型排序。
+- 复核 an/en/in/un/ian 倒手规则：会把合法的全拼/简拼边界（例如 x'ai）引入跨音节歧义，继续保持原注释状态，未扩大全局 algebra 容错。统一测试覆盖 nh、zg、sjk、zhguo、chsh、x'ai 与上述韵母边界开关前后一致性。
+- 固化已验收 100 条长句（SHA-256 ad64599129fdb47596f36ddd82e981f296f8d2917a204d2c2dd78ed576916936），新增热词/混拼/12 条真实邻键误触/精确输入保护 fixtures。
+- 新增 tools/bench_regression.py 与自包含 rime_runtime.py：支持 macOS 动态库自动探测、--lib、可选 --gram；统一执行结构、热词、双轨混拼、小鹤隔离、模型门控纠错及 100 句长句阈值测试。完整候选流使用有序流式哈希比较，避免简拼海量候选占用内存；临时构建和日志均在仓库外，零提交、零学习、零网络。
+
+## 本机试打 UX 修复（2026-12-10）
+
+- inline_en_segmentor 改为原生独立 abc/inline_en/abc 边界，阻止 abc_segmentor 跨越反引号；inline_en_translator 仅翻译单个原样段，中文候选、翻页与选择完全由原生翻译器处理。
+- 纠错候选改为 Candidate 并固定 preedit=input，保留原始按键预览；继续保护有效精确词及简拼，并对已存在的完整有效匹配施加质量上限。
+- 删除原样英文/热词的额外 comment 标签，纠错候选只保留 ［拼音］；corrector 滤镜对纠错候选及其 uniquifier 包装保留提示。
+- 统一回归新增真实 composition/candidate 观察器（仅注入临时测试目录），断言三段、中文多候选/翻页/选重、默认及“惯例”备选上屏、原始纠错预览与清爽 comment。准确率比较先执行，上屏测试后执行，避免学习污染。
+
+## Tier 2 Layer A：共享 Lua 多按与颠倒补强（2026-12-10）
+
+- spelling_correction_gate 在模型/开关门控及 strong_exact 之后，新增物理邻键/重复键多按删除与相邻不同字符颠倒；不新增缺字补字或复合多编辑。变换后的查询使用独立实际长度 Segment，完整规范拼音、全跨度及 quality>=2 校验通过才收集。
+- 每次输入对相同修正编码只查一次，和原替换候选按词去重、quality 降序最多 4 条；短码/最大长度限制、首声母简拼、完整原生精确词和干净长句保护继续保留。内部缩略扩展不再被误认为完整精确词（如 ni'j'hao），删除查询按原上下文长度产生的覆盖比例惩罚做规范化，防止重复处罚多按。
+- 纠错 Candidate 仍 preedit=input，comment 仅为 ［规范拼音］；无模型或开关关闭不创建/查询纠错组件，按键阶段无文件 I/O。
+- inline_en 单个刚打开分隔符（包括中文后）输出可见反引号；输入首个字符后正常剥掉分隔符。独立反引号上屏及原生多段中文选词保留。
+- 新增 5 条多按、7 条颠倒 fixtures，区分已有原生倒手已命中和新增 Lua 召回；增加全拼/小鹤开分隔符非空断言，100 句断言收紧为每条 Top-1 与关闭基线相同、零回退。
+
+### Tier 1 四端分发同步
+
+- 增加构建期 `tools/stage_distribution.py`：排除可选词库、工具、CI 与万象启用模板，桌面覆盖平台层；清理旧方案及旧细胞包，保留平台专有配置与 OpenCC 数据。
+- 统一回归套件替代阶段临时验收驱动；清除曾入库的 Python 字节码并忽略后续缓存。

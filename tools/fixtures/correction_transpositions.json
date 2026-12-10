@@ -1,0 +1,37 @@
+[
+  {
+    "keys": "niaho",
+    "canonical": "nihao",
+    "expected": "你好"
+  },
+  {
+    "keys": "xeixie",
+    "canonical": "xiexie",
+    "expected": "谢谢"
+  },
+  {
+    "keys": "zhnogguo",
+    "canonical": "zhongguo",
+    "expected": "中国"
+  },
+  {
+    "keys": "jisaunji",
+    "canonical": "jisuanji",
+    "expected": "计算机"
+  },
+  {
+    "keys": "woemn",
+    "canonical": "women",
+    "expected": "我们"
+  },
+  {
+    "keys": "suhjuku",
+    "canonical": "shujuku",
+    "expected": "数据库"
+  },
+  {
+    "keys": "shujkuu",
+    "canonical": "shujuku",
+    "expected": "数据库"
+  }
+]

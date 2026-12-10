@@ -1,0 +1,62 @@
+[
+  {
+    "keys": "nijao",
+    "canonical": "nihao",
+    "expected": "你好"
+  },
+  {
+    "keys": "zhonggho",
+    "canonical": "zhongguo",
+    "expected": "中国"
+  },
+  {
+    "keys": "xiexir",
+    "canonical": "xiexie",
+    "expected": "谢谢"
+  },
+  {
+    "keys": "shuruga",
+    "canonical": "shurufa",
+    "expected": "输入法"
+  },
+  {
+    "keys": "jisusnji",
+    "canonical": "jisuanji",
+    "expected": "计算机"
+  },
+  {
+    "keys": "zaijisn",
+    "canonical": "zaijian",
+    "expected": "再见"
+  },
+  {
+    "keys": "gongxuo",
+    "canonical": "gongzuo",
+    "expected": "工作"
+  },
+  {
+    "keys": "zhinrngti",
+    "canonical": "zhinengti",
+    "expected": "智能体"
+  },
+  {
+    "keys": "diannso",
+    "canonical": "diannao",
+    "expected": "电脑"
+  },
+  {
+    "keys": "ruanjisn",
+    "canonical": "ruanjian",
+    "expected": "软件"
+  },
+  {
+    "keys": "pengyoi",
+    "canonical": "pengyou",
+    "expected": "朋友"
+  },
+  {
+    "keys": "xurxi",
+    "canonical": "xuexi",
+    "expected": "学习"
+  }
+]

@@ -1,0 +1,4 @@
+# 默认离线语法；使用随附 zh-moqi.gram。
+grammar:
+  language: zh-moqi
+  non_collocation_penalty: -4

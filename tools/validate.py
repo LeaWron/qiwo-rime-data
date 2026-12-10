@@ -226,6 +226,179 @@ def check_opencc_present() -> None:
         fail(f"opencc/ 缺少标准转换数据: {', '.join(missing)}")
 
 
+def check_grammar_and_dictionaries(parsed: dict[Path, dict]) -> None:
+    expected = {
+        "qiwo_grammar.yaml": {"language": "zh-moqi", "non_collocation_penalty": -4},
+        "qiwo_grammar.wanxiang.yaml": {
+            "language": "wanxiang-lts-zh-hans", "collocation_max_length": 6,
+            "collocation_min_length": 2, "collocation_penalty": -14,
+            "non_collocation_penalty": -6, "weak_collocation_penalty": -100,
+            "rear_penalty": -18,
+        },
+    }
+    for name, grammar in expected.items():
+        doc = parsed.get(ROOT / name)
+        if not doc or doc.get("grammar") != grammar:
+            fail(f"{name}: 缺失或语法配置不符合发布模板 {grammar}")
+    for name in ("rime_frost", "rime_frost_double_pinyin_flypy"):
+        doc = parsed.get(ROOT / f"{name}.schema.yaml", {})
+        if doc.get("grammar") != {"__include": "qiwo_grammar:/grammar"}:
+            fail(f"{name}: grammar 必须引用 qiwo_grammar:/grammar")
+        translator = doc.get("translator") or {}
+        if translator.get("max_homophones") != 8 or "grammar_penalty" in translator:
+            fail(f"{name}: max_homophones 必须为 8，且不得使用无效 grammar_penalty")
+    tables = parsed.get(ROOT / "rime_frost.dict.yaml", {}).get("import_tables", [])
+    cells = [t for t in tables if t.startswith("cn_dicts_cell/")]
+    if set(cells) != {"cn_dicts_cell/idiom", "cn_dicts_cell/exthot"}:
+        fail("rime_frost.dict.yaml: 默认细胞层必须仅为 idiom/exthot")
+    for path, doc in parsed.items():
+        for table in doc.get("import_tables", []):
+            if not (ROOT / f"{table}.dict.yaml").is_file():
+                fail(f"{path.relative_to(ROOT)}: import_tables 缺少 {table}.dict.yaml")
+        if path.name.endswith(".schema.yaml"):
+            for dependency in (doc.get("schema") or {}).get("dependencies", []):
+                if not (ROOT / f"{dependency}.schema.yaml").is_file():
+                    fail(f"{path.name}: 缺少依赖方案 {dependency}")
+
+
+def check_hotwords_and_inline(parsed: dict[Path, dict]) -> None:
+    from build_hotwords import HAN, Pronouncer, entries, read_inbox, pinyin_syllables
+    from build_en_inline import SHORT
+
+    full = parsed.get(ROOT / "rime_frost.dict.yaml", {}).get("import_tables", [])
+    double = parsed.get(ROOT / "rime_frost_flypy.dict.yaml", {}).get("import_tables", [])
+    if "hotwords/qiwo_hot_cn" not in full or "en_dicts/en_inline" not in full:
+        fail("全拼词典必须导入中文热词与 en_inline")
+    if double != [table for table in full if table != "en_dicts/en_inline"]:
+        fail("小鹤必须与全拼共用中文层，但绝不能导入 en_inline")
+    if "hotwords/qiwo_hot_en" not in parsed.get(ROOT / "melt_eng.dict.yaml", {}).get("import_tables", []):
+        fail("melt_eng 缺少英文热词")
+    for name, dictionary in (("rime_frost", "rime_frost"), ("rime_frost_double_pinyin_flypy", "rime_frost_flypy")):
+        doc = parsed.get(ROOT / f"{name}.schema.yaml", {})
+        if (doc.get("translator") or {}).get("dictionary") != dictionary:
+            fail(f"{name}: 主词典应为 {dictionary}")
+        engine = doc.get("engine") or {}
+        for section, component in (("processors", "lua_processor@*inline_en_processor"),
+                                   ("segmentors", "lua_segmentor@*inline_en_segmentor"),
+                                   ("translators", "lua_translator@*inline_en_translator")):
+            if component not in engine.get(section, []):
+                fail(f"{name}: 缺少 {component}")
+        if "table_translator@frost_aux" in engine.get("translators", []) or "lua_filter@*aux_lookup_filter" in engine.get("filters", []):
+            fail(f"{name}: 默认必须关闭旧反引号辅码")
+        delimiter = (doc.get("inline_en") or {}).get("delimiter")
+        if not isinstance(delimiter, str) or not re.fullmatch(r"[!-/:-@\[-`{-~]", delimiter):
+            fail(f"{name}: inline_en/delimiter 应为单个 ASCII 标点")
+    try:
+        inbox = read_inbox(ROOT / "hotwords/hotwords_inbox.txt")
+        if len(inbox) < 60:
+            fail("热词入口不足 60 条")
+        pron = Pronouncer(force_fallback=True)
+        legal = pinyin_syllables()
+        chinese = list(entries(ROOT / "hotwords/qiwo_hot_cn.dict.yaml"))
+        for word, code, *weight in chinese:
+            if word in pron.existing or not all(HAN.fullmatch(c) for c in word):
+                fail(f"中文热词重复基础词或包含非中文: {word}")
+            if len(code.split()) != len(word) or any(c not in legal for c in code.split()):
+                fail(f"中文热词音节非法或字音数量不符: {word}: {code}")
+            if not weight or not weight[0].isdigit() or not 500 <= int(weight[0]) <= 1000:
+                fail(f"中文热词权重不在 500–1000: {word}")
+        english = list(entries(ROOT / "en_dicts/en_inline.dict.yaml"))
+        if not 3000 <= len(english) <= 6000:
+            fail("en_inline 数量应在 3000–6000")
+        codes = set()
+        for word, code, *_ in english:
+            if not re.fullmatch("[a-z]+", code) or code != word.lower() or code in legal or (len(code) <= 3 and code not in SHORT):
+                fail(f"en_inline 编码或冲突过滤非法: {word}: {code}")
+            if code in codes:
+                fail(f"en_inline 重复编码: {code}")
+            codes.add(code)
+        algebra = parsed.get(ROOT / "rime_frost.schema.yaml", {}).get("speller", {}).get("algebra", [])
+        protected = set()
+        for rule in algebra:
+            if rule.startswith("xform/^(") and rule.endswith(")$/⟦$1⟧/"):
+                protected.update(rule[len("xform/^("):-len(")$/⟦$1⟧/")].split("|"))
+        if protected != codes or "xform/^⟦(.*)⟧$/$1/" not in algebra:
+            fail("en_inline 拼写保护规则与词表不同步（运行 build_en_inline.py）")
+        for name in ("qiwo_hot_cn_en.txt", "qiwo_hot_cn_en_flypy.txt"):
+            path = ROOT / "hotwords" / name
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if not line or line.startswith("#"):
+                    continue
+                fields = line.split("\t")
+                if len(fields) != 3 or not re.fullmatch("[a-z0-9]+", fields[1]) or not fields[2].isdigit():
+                    fail(f"{name}: 非法 TSV 词条 {line!r}")
+    except (OSError, ValueError) as exc:
+        fail(f"热词校验失败: {exc}")
+
+
+def check_spelling_correction(parsed: dict[Path, dict]) -> None:
+    import hashlib
+    import json
+
+    full = parsed.get(ROOT / "rime_frost.schema.yaml", {})
+    double = parsed.get(ROOT / "rime_frost_double_pinyin_flypy.schema.yaml", {})
+    switches = [sw for sw in full.get("switches", []) if sw.get("name") == "spelling_correction"]
+    if len(switches) != 1 or switches[0].get("states") != ["邻键纠错关", "邻键纠错开"] or "reset" in switches[0]:
+        fail("全拼 spelling_correction 必须有两个状态且不得设置 reset")
+    options = parsed.get(ROOT / "default.yaml", {}).get("switcher", {}).get("save_options", [])
+    if options.count("spelling_correction") != 1:
+        fail("default.yaml: save_options 必须记忆 spelling_correction 一次")
+    for name, doc in (("全拼", full), ("小鹤", double)):
+        if doc.get("translator", {}).get("enable_correction") is not False:
+            fail(f"{name}: 主翻译器 enable_correction 必须显式为 false")
+    gate = "lua_translator@*spelling_correction_gate"
+    translators = full.get("engine", {}).get("translators", [])
+    if translators.count(gate) != 1 or "script_translator@pinyin_correct" in translators:
+        fail("全拼必须由 Lua 按需门控 pinyin_correct，不得无条件查询辅助翻译器")
+    auxiliary = full.get("pinyin_correct", {})
+    if auxiliary.get("__include") != "translator" or auxiliary.get("enable_correction") is not True:
+        fail("pinyin_correct 必须继承主 translator 并启用纠错")
+    if "dictionary" in auxiliary or auxiliary.get("initial_quality", 99) >= full.get("translator", {}).get("initial_quality", 0):
+        fail("pinyin_correct 必须共用主词典且初始质量略低于主翻译器")
+    if auxiliary.get("max_input_length") != 24:
+        fail("pinyin_correct/max_input_length 应为已验收的 24")
+    if (any(sw.get("name") == "spelling_correction" for sw in double.get("switches", []))
+            or gate in double.get("engine", {}).get("translators", []) or "pinyin_correct" in double):
+        fail("小鹤不得接入 spelling_correction 开关或辅助翻译器")
+    path = ROOT / "tools/fixtures/long_sentences_100.json"
+    try:
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != "ad64599129fdb47596f36ddd82e981f296f8d2917a204d2c2dd78ed576916936":
+            fail("100 句长句基准 SHA-256 与已验收数据不一致")
+        corpus = json.loads(raw)
+        if len(corpus) != 100 or len({row["id"] for row in corpus}) != 100:
+            fail("长句基准必须为 100 条唯一 ID")
+        if not all(isinstance(row.get("answer"), str) and re.fullmatch("[a-z]+", row.get("pinyin", "")) for row in corpus):
+            fail("长句基准答案/编码格式非法")
+        typos = json.loads((ROOT / "tools/fixtures/correction_typos.json").read_text())
+        if len(typos) < 10 or len({row["keys"] for row in typos}) != len(typos):
+            fail("邻键误触基准至少需要 10 条且不得重复")
+        for row in typos:
+            left, right = row["keys"], row["canonical"]
+            if len(left) != len(right) or sum(a != b for a, b in zip(left, right)) != 1:
+                fail(f"邻键基准必须为一次按键替换: {left} / {right}")
+        positions = {}
+        for row, (letters, offset) in enumerate((("qwertyuiop",0),("asdfghjkl",.25),("zxcvbnm",.75))):
+            for column, letter in enumerate(letters):
+                positions[letter] = (column+offset,row)
+        def adjacent(a, b):
+            return a == b or (a in positions and b in positions and abs(positions[a][0]-positions[b][0]) <= 1.05 and abs(positions[a][1]-positions[b][1]) <= 1)
+        for shape, filename in (("insertion","correction_insertions.json"),("transposition","correction_transpositions.json")):
+            rows = json.loads((ROOT / "tools/fixtures" / filename).read_text())
+            if len(rows) < 5 or len({r["keys"] for r in rows}) != len(rows):
+                fail(f"{filename}: 至少需要 5 条不重复用例")
+            for row in rows:
+                raw, target = row["keys"], row["canonical"]
+                if shape == "insertion":
+                    valid = len(raw)==len(target)+1 and any(raw[:i]+raw[i+1:]==target and ((i>0 and adjacent(raw[i-1],raw[i])) or (i+1<len(raw) and adjacent(raw[i],raw[i+1]))) for i in range(len(raw)))
+                else:
+                    valid = len(raw)==len(target) and any(raw[i]!=raw[i+1] and raw[:i]+raw[i+1]+raw[i]+raw[i+2:]==target for i in range(len(raw)-1))
+                if not valid:
+                    fail(f"{filename}: 不是指定的一次错误形态: {raw} / {target}")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        fail(f"回归基准缺失或格式错误: {exc}")
+
+
 def main() -> int:
     parsed = check_all_yaml_parses()
     ids = check_default_yaml(parsed)
@@ -235,6 +408,9 @@ def main() -> int:
     check_symbols_dual_prefix()
     check_license_files()
     check_opencc_present()
+    check_grammar_and_dictionaries(parsed)
+    check_hotwords_and_inline(parsed)
+    check_spelling_correction(parsed)
 
     print(f"解析了 {len(parsed)} 份 YAML，分发方案 {len(ids)} 个: {', '.join(ids)}")
     for w in warnings:

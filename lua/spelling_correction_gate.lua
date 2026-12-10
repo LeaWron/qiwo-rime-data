@@ -1,0 +1,188 @@
+-- Lazy script_translator@pinyin_correct: both the saved option and an installed
+-- Wanxiang model are required. File checks and syllable loading happen at init
+-- only; the disabled/unavailable path never constructs or queries a decoder.
+local M = {}
+local function open_data(name)
+    return io.open(rime_api.get_user_data_dir() .. "/" .. name, "rb")
+        or io.open(rime_api.get_shared_data_dir() .. "/" .. name, "rb")
+end
+local function compact(code)
+    return (code:gsub("［", ""):gsub("］", ""):gsub("[%s']", ""))
+end
+local function canonical(cand)
+    return (cand.comment or ""):match("^［([a-z ']+)］$")
+end
+function M.init(env)
+    local config = env.engine.schema.config
+    env.model_available = false
+    if config:get_string("grammar/language") == "wanxiang-lts-zh-hans" then
+        local file = open_data("wanxiang-lts-zh-hans.gram")
+        if file then file:close(); env.model_available = true end
+    end
+    env.engine.context:set_property("qiwo_correction_available", env.model_available and "1" or "0")
+    env.engine.context:set_property("qiwo_correction_queries", "0")
+    env.queries = 0
+    env.delimiter = config:get_string("inline_en/delimiter") or "`"
+    env.max_length = config:get_int("pinyin_correct/max_input_length") or 24
+    env.syllables, env.neighbors = {}, {}
+    if not env.model_available then return end
+    local file = open_data("cn_dicts/8105.dict.yaml")
+    if file then
+        for line in file:lines() do
+            local code = line:match("^[^#\t]+\t([a-z]+)\t")
+            if code then env.syllables[code] = true end
+        end
+        file:close()
+    end
+    -- Physical QWERTY layout, including diagonal neighbors absent from librime's
+    -- horizontal-only map. Shared by substitution and adjacent extra-key guards.
+    local positions = {}
+    for row, text in ipairs({"qwertyuiop", "asdfghjkl", "zxcvbnm"}) do
+        local offset = ({0, 0.25, 0.75})[row]
+        for column = 1, #text do positions[text:sub(column,column)] = {column + offset, row} end
+    end
+    for key, p in pairs(positions) do
+        env.neighbors[key] = {}
+        for other, q in pairs(positions) do
+            if key ~= other and math.abs(p[1]-q[1]) <= 1.05 and math.abs(p[2]-q[2]) <= 1 then
+                env.neighbors[key][other] = true
+            end
+        end
+    end
+end
+local function one_neighbor(input, code, env)
+    if #input ~= #code then return false end
+    local changes = 0
+    for i = 1, #input do
+        local a, b = input:sub(i,i), code:sub(i,i)
+        if a ~= b then
+            if not env.neighbors[a] or not env.neighbors[a][b] then return false end
+            changes = changes + 1
+        end
+    end
+    return changes == 1
+end
+local function first(translation)
+    if translation then for cand in translation:iter() do return cand end end
+end
+local function strong_exact(cand, finish, input, env)
+    if not cand or cand._end ~= finish then return false end
+    -- A leading initial/zh/ch/sh is intentional mixed full/abbreviated pinyin.
+    -- Do not reinterpret zh'guo (中国) as zu'guo (祖国), for example.
+    local leading = (cand.preedit or ""):match("^([a-z]+)")
+    if (cand.type == "phrase" or cand.type == "user_phrase") and leading and (leading:match("^[bpmfdtnlgkhjqxzcsryw]$") or leading == "zh" or leading == "ch" or leading == "sh") then return true end
+    if (cand.type == "phrase" or cand.type == "user_phrase") and cand.quality >= 2 then
+        local spelling = canonical(cand)
+        -- Preserve complete native spellings (including existing same-length
+        -- algebra aliases). An interior initial expanded to a longer spelling
+        -- is not a strong exact match: ni'j'hao must not block deleting extra j.
+        if spelling and #compact(spelling) == #input then return true end
+    end
+    if cand.type == "sentence" and utf8.len(cand.text) >= 4 then
+        for syllable in (cand.preedit or ""):gmatch("[^ ']+") do
+            if not env.syllables[syllable] then return false end
+        end
+        return true
+    end
+    return false
+end
+function M.func(input, seg, env)
+    if not env.model_available or not env.engine.context:get_option("spelling_correction") then return end
+    -- Mixed spans retain native Chinese selection; only correct standalone input.
+    if env.engine.context.input:find(env.delimiter, 1, true) then return end
+    if not seg:has_tag("abc") or not input:match("^[a-z]+$") or #input < 4 or #input > env.max_length then return end
+    if not env.exact then env.exact = Component.Translator(env.engine, "translator", "script_translator") end
+    local exact = first(env.exact:query(input, seg))
+    if strong_exact(exact, seg._end, input, env) then return end
+    if not env.correct then env.correct = Component.Translator(env.engine, "pinyin_correct", "script_translator") end
+    env.queries = env.queries + 1
+    env.engine.context:set_property("qiwo_correction_queries", tostring(env.queries))
+    local rows, seen = {}, {}
+    local function collect(cand, code, kind)
+        local finish = code and (seg.start + #code) or seg._end
+        if not cand or cand._end ~= finish or cand.type == "completion" then return end
+        local spelling = canonical(cand)
+        if not spelling then return end
+        spelling = compact(spelling)
+        if code and spelling ~= code then return end
+        if not kind and not one_neighbor(input, spelling, env) then return end
+        if cand.quality < 2 then return end
+        if kind == "insertion" or kind == "transposition" then
+            -- Require complete canonical pinyin, not abbreviations or English.
+            for syllable in canonical(cand):gmatch("[^ ']+") do
+                if not env.syllables[syllable] then return end
+            end
+        end
+        if exact and cand.text == exact.text then return end
+        -- Normalize the exact fallback to pinyin_correct's lower initial quality.
+        local quality = cand.quality - (code and 0.1 or 0)
+        if code and #code < #input then
+            -- ScriptTranslator uses the original context length in its quality
+            -- ratio. Restore full-span quality for a verified shorter spelling;
+            -- the extra-key edit is already constrained and need not be counted
+            -- again as an abbreviation penalty.
+            quality = quality + (1 - #code / #input)
+        end
+        if not seen[cand.text] or quality > seen[cand.text].quality then
+            seen[cand.text] = {cand=cand, quality=quality, spelling=spelling}
+        end
+    end
+    local corrected = env.correct:query(input, seg)
+    if corrected then
+        local count = 0
+        for cand in corrected:iter() do
+            collect(cand)
+            count = count + 1
+            if count >= 12 then break end
+        end
+    end
+    -- Exact lookup of single adjacent substitutions fills the native corrector's
+    -- vertical/diagonal gap. Require a full canonical spelling, never an acronym
+    -- or completion; the existing Wanxiang decoder ranks homophones normally.
+    local queried = {}
+    local function query_code(code, kind)
+        if code == input or queried[code] then return end
+        queried[code] = true
+        -- A deletion changes the query's byte span. Only the final Candidate
+        -- consumes the original input; exact lookup must use the shorter span.
+        local query_seg = Segment(seg.start, seg.start + #code)
+        query_seg.tags = Set({"abc"})
+        collect(first(env.exact:query(code, query_seg)), code, kind)
+    end
+    for position = 1, #input do
+        for key in pairs(env.neighbors[input:sub(position,position)] or {}) do
+            local code = input:sub(1,position-1) .. key .. input:sub(position+1)
+            query_code(code, "substitution")
+        end
+    end
+    for position = 1, #input - 1 do
+        local left, right = input:sub(position,position), input:sub(position+1,position+1)
+        if left == right or (env.neighbors[left] and env.neighbors[left][right]) then
+            -- Either member of a fat-finger adjacent pair may be the extra key.
+            query_code(input:sub(1,position-1) .. input:sub(position+1), "insertion")
+            query_code(input:sub(1,position) .. input:sub(position+2), "insertion")
+        end
+        if left ~= right then
+            query_code(input:sub(1,position-1) .. right .. left .. input:sub(position+2), "transposition")
+        end
+    end
+    for _, row in pairs(seen) do rows[#rows+1] = row end
+    table.sort(rows, function(a,b)
+        if a.quality ~= b.quality then return a.quality > b.quality end
+        if a.spelling ~= b.spelling then return a.spelling < b.spelling end
+        return a.cand.text < b.cand.text
+    end)
+    for index, row in ipairs(rows) do
+        if index > 4 then break end
+        local clean_spelling = canonical(row.cand) or row.spelling
+        local candidate = Candidate("spelling_correction", seg.start, seg._end,
+                                    row.cand.text, "［" .. clean_spelling .. "］")
+        candidate.preedit = input -- Never replace the user's typed spelling.
+        candidate.quality = row.quality
+        if exact and exact._end == seg._end and exact.quality > 0 and canonical(exact) and compact(canonical(exact)) == input then
+            candidate.quality = math.min(candidate.quality, exact.quality - 0.01)
+        end
+        yield(candidate)
+    end
+end
+return M

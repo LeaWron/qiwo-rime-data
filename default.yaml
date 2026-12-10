@@ -8,18 +8,8 @@ config_version: '0.50'
 
 # 方案列表
 schema_list:
-  # 可以直接删除或注释不需要的方案，对应的 *.schema.yaml 方案文件也可以直接删除
-  - schema: rime_frost             # 白霜拼音（全拼）
-  - schema: rime_frost_double_pinyin          # 自然码双拼
-  - schema: rime_frost_double_pinyin_mspy     # 微软双拼
-  - schema: rime_frost_double_pinyin_sogou    # 搜狗双拼
+  - schema: rime_frost                       # 白霜全拼
   - schema: rime_frost_double_pinyin_flypy    # 小鹤双拼
-  - schema: rime_frost_t9                     # 仓·九键拼音
-  # - schema: rime_frost_double_pinyin_abc      # 智能 ABC 双拼
-  # - schema: rime_frost_double_pinyin_ziguang  # 紫光双拼
-
-  - schema: rime_frost_wubi86                 # 白霜五笔86
-  - schema: rime_frost_moqi_single_xh         # 白霜|墨奇音形·鹤拼
 
 
 # 菜单
@@ -47,6 +37,7 @@ switcher:
     - mars
     - ascii_punct
     - pin_cand
+    - spelling_correction       # 全拼邻键纠错：不设 reset，按设备记忆
     - auto_commit_spacing       # Qiwo 追加：中英数字自动空格，需记忆
   fold_options: true            # 呼出时是否折叠，多方案时建议折叠 true ，一个方案建议展开 false
   abbreviate_options: true      # 折叠时是否缩写选项

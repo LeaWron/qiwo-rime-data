@@ -247,6 +247,7 @@ function M.func(input, seg, env)
   local code = replaceToFactorial(express)
 
   local success, result = pcall(load("return " .. code, "calculate", "t", calcPlugin))
+  if success and result == nil then return end -- 普通 v 开头拼音不是算式，避免 nil 候选
   if success then
     yield(Candidate(input, seg.start, seg._end, result, ""))
     yield(Candidate(input, seg.start, seg._end, express .. "=" .. result, ""))

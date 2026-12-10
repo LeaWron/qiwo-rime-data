@@ -1,0 +1,34 @@
+[
+  {
+    "keys": "nihao",
+    "expected": "你好"
+  },
+  {
+    "keys": "zhongguo",
+    "expected": "中国"
+  },
+  {
+    "keys": "xiexie",
+    "expected": "谢谢"
+  },
+  {
+    "keys": "shurufa",
+    "expected": "输入法"
+  },
+  {
+    "keys": "jisuanji",
+    "expected": "计算机"
+  },
+  {
+    "keys": "gongzui",
+    "expected": "功罪"
+  },
+  {
+    "keys": "xianzao",
+    "expected": "鲜枣"
+  },
+  {
+    "keys": "shujvku",
+    "expected": "数据库"
+  }
+]
