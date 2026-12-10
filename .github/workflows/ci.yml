@@ -1,4 +1,4 @@
-# 这份数据被五个端同时消费（qiwo-win / qiwo-mac / qiwo-lin / qiwo-android，
+# 这份数据被五个端同时消费（qiwo-win / qiwo-mac / qiwo-ibus / qiwo-android，
 # 以及 qiwo-sync-core 的共享目录自检）。一个坏掉的 YAML 或一处引用不到的 lua
 # 会同时发给所有客户端，而且往往要到用户机器上部署失败才暴露——此前这个仓
 # 没有任何 CI，改坏了只能靠人眼。

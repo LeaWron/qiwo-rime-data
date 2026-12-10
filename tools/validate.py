@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """校验这份分发数据的内部一致性。
 
-这个仓库被五个端同时消费（qiwo-win / qiwo-mac / qiwo-lin / qiwo-android，
+这个仓库被五个端同时消费（qiwo-win / qiwo-mac / qiwo-ibus / qiwo-android，
 以及 qiwo-sync-core 的共享目录自检），一个坏掉的 YAML 或一处引用不到的 lua
 会同时发给所有客户端，而且往往要到用户机器上部署失败才暴露。
 
@@ -11,7 +11,7 @@
   把 rime_frost_wubi86.schema.yaml 改坏过一次，靠人眼才发现。
 * schema_list 里的方案没有对应文件。
 * 分发的方案缺 auto_commit_spacing 开关——「自动空格状态按设备记忆」全靠它。
-* `lua_translator@*foo` 引用了 lua/ 下不存在的脚本。qiwo-lin 的 CMake 就因为
+* `lua_translator@*foo` 引用了 lua/ 下不存在的脚本。qiwo-ibus 的 CMake 就因为
   FILES_MATCHING 里漏了 `*.lua`，装出过一批引用 31 个不存在脚本的方案。
 * GPL-3 §4/§5(a)：LICENSE 与改动声明必须在仓库里，各端打包时才拷得到。
 """
