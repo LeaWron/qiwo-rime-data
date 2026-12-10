@@ -630,3 +630,10 @@ pinyin_correct:
   initial_quality: 1.2
   enable_user_dict: false
   max_input_length: 24  # 有界短词纠错，完整精确词/干净长句始终优先
+
+# Empty unless the desktop companion has enabled the local bridge.
+ai_fallback:
+  hotkey: "Control+Shift+G"
+__patch:
+  - rime_frost.custom:/patch?
+  - qiwo_ai_enabled:/patch?

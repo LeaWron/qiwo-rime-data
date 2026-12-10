@@ -1,0 +1,5 @@
+# Referenced only by the desktop companion's opt-in qiwo_ai_enabled.yaml.
+components:
+  engine/processors/@before 0: lua_processor@*ai_fallback_processor
+  engine/segmentors/@before 0: lua_segmentor@*ai_fallback_segmentor
+  engine/filters/@next: lua_filter@*ai_fallback_translator

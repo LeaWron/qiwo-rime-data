@@ -427,6 +427,16 @@ def main() -> int:
     check_grammar_and_dictionaries(parsed)
     check_hotwords_and_inline(parsed)
     check_spelling_correction(parsed)
+    full = load_yaml(ROOT / "rime_frost.schema.yaml")
+    if full["ai_fallback"]["hotkey"] != "Control+Shift+G" or full.get("__patch") != ["rime_frost.custom:/patch?", "qiwo_ai_enabled:/patch?"]:
+        fail("全拼 AI 手动快捷键或可选补丁缺失")
+    if (ROOT / "qiwo_ai_enabled.yaml").exists():
+        fail("AI 默认补丁必须为空")
+    for name in ("ai_fallback_bridge", "ai_fallback_processor", "ai_fallback_segmentor", "ai_fallback_translator"):
+        if not (ROOT / "lua" / (name + ".lua")).is_file():
+            fail("缺少 AI 桥接组件 " + name)
+    if "qiwo_ai" in (ROOT / "rime_frost_double_pinyin_flypy.schema.yaml").read_text():
+        fail("小鹤双拼不应挂载 AI 桥接")
 
     print(f"解析了 {len(parsed)} 份 YAML，分发方案 {len(ids)} 个: {', '.join(ids)}")
     for w in warnings:

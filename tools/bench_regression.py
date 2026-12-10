@@ -2,7 +2,8 @@
 """Isolated five-category librime regression suite; --gram enables model assertions.
 
 Requires PyYAML (same dependency as validate.py) and a Lua/octagram-enabled librime.
-No external API header, benchmark directory, user dictionary, or network required.
+The AI probe uses loopback and the sibling companion native transport source
+(or a built module set via QIWO_AI_TEST_TRANSPORT). No public network is used.
 Each native worker runs in its own process. Logs and JSON are retained outside the
 repository. Commit/selection checks run after every no-learning corpus comparison.
 """
@@ -220,6 +221,73 @@ def check_hidden_hints(runtime, show_comment=True):
     return rows
 
 
+def prepare_ai_probe(user):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import secrets
+    import threading
+    token = secrets.token_hex(32)
+    calls = []
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            assert self.headers["X-Qiwo-Token"] == token
+            code = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["input"]
+            calls.append((self.path, code))
+            pending = self.path.endswith("async_query") and calls.count((self.path, code)) == 1
+            payload = {"status":"pending"} if pending else {"status":"ready", "candidate":"混排 API"}
+            body = json.dumps(payload, ensure_ascii=False).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    # Test the same native module delivered by the companion. CI can also
+    # provide the target binary when testing the data repository in isolation.
+    ext = "dylib" if sys.platform == "darwin" else ("dll" if os.name == "nt" else "so")
+    native = user / ("qiwo_ai_transport." + ext)
+    if os.environ.get("QIWO_AI_TEST_TRANSPORT"):
+        shutil.copyfile(os.environ["QIWO_AI_TEST_TRANSPORT"], native)
+    else:
+        source = ROOT.parent / "qiwo-companion/src-tauri/ai_transport.rs"
+        subprocess.run(["rustc", "--edition=2021", "--crate-type=cdylib", str(source), "-o", str(native)], check=True)
+    (user / "qiwo_ai_enabled.yaml").write_text("patch:\n  __include: qiwo_ai:/components\n")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    state = user / "qiwo_ai_bridge.json"
+    state.touch(mode=0o600)
+    state.write_text(json.dumps(dict(enabled=True, token=token, port=server.server_port,
+                                     auto_long_sentence=True, auto_min_length=12,
+                                     auto_debounce_ms=250, timeout_ms=1500)))
+    return server, calls
+
+def check_ai_probe(runtime, calls):
+    code = "jintiantianqihenhao"
+    runtime.query("nihao")
+    assert not calls
+    assert runtime.simulate(runtime.sid, b"{Control+Shift+G}")
+    assert runtime.snapshot()["candidates"][0] == ("混排 API", "[AI]"), (runtime.snapshot(), calls, runtime.property("qiwo_ai_input"))
+    assert runtime.snapshot()["preedit"] == "nihao"
+    assert ("/v1/rewrite", "nihao") in calls
+    mixed = "woyong`useState`guanli"
+    runtime.query(mixed)
+    runtime.simulate(runtime.sid, b"{Control+Shift+G}")
+    assert runtime.snapshot()["top1"] == "混排 API", runtime.snapshot()
+    assert runtime.snapshot()["preedit"] == mixed
+    assert ("/v1/rewrite", mixed) in calls
+    first = runtime.query(code)
+    assert all(comment != "[AI]" for _, comment in first["candidates"]), first
+    again = runtime.query(code)
+    assert first["top1"] == again["top1"]
+    assert again["candidates"][1] == ("混排 API", "[AI]"), again
+    assert ("/v1/async_query", code) in calls
+    runtime.schema("rime_frost_double_pinyin_flypy")
+    count = len(calls)
+    runtime.query("woys")
+    runtime.simulate(runtime.sid, b"{Control+Shift+G}")
+    assert len(calls) == count
+
 def worker(args):
     user = args.output_dir / args.worker
     if user.exists():
@@ -243,7 +311,7 @@ def worker(args):
     # State isolation must not inherit a model that may later be bundled locally.
     if target.exists() or target.is_symlink():
         target.unlink()
-    if args.worker not in ("offline", "desktop-defaults"):
+    if args.worker not in ("offline", "desktop-defaults", "ai-bridge"):
         shutil.copyfile(user / "qiwo_grammar.wanxiang.yaml", user / "qiwo_grammar.yaml")
         target.symlink_to(args.gram)
     else:
@@ -262,10 +330,24 @@ def worker(args):
                 patch += ('  "pinyin_correct/spelling_hints": 0\n'
                           '  "pinyin_correct/always_show_comments": false\n')
         (user / (schema + ".custom.yaml")).write_text(patch)
+    if args.worker == "ai-bridge":
+        server, calls = prepare_ai_probe(user)
     runtime = Rime(args.lib, user)
     runtime.schema("rime_frost")
     import yaml
     compiled = yaml.safe_load((user / "build/rime_frost.schema.yaml").read_text())
+    if args.worker == "ai-bridge":
+        try:
+            check_ai_probe(runtime, calls)
+        finally:
+            runtime.close()
+            server.shutdown()
+            server.server_close()
+            (user / "qiwo_ai_bridge.json").unlink()
+        (args.output_dir / "ai-bridge.json").write_text(json.dumps(dict(passed=True)))
+        print("PASS native AI manual #1, async #2, flypy isolation")
+        return
+    assert "ai_fallback" not in str(compiled["engine"]), "Disabled schema loaded AI components"
     comment_switch = next(s for s in compiled["switches"] if s.get("name") == "spelling_correction_comment")
     expected_default = args.worker == "desktop-defaults"
     assert comment_switch["reset"] == int(expected_default), comment_switch
@@ -544,7 +626,7 @@ def main():
         help="fresh artifact directory; default system temporary directory",
     )
     parser.add_argument(
-        "--worker", choices=["offline", "desktop-defaults", "wanxiang", "hidden-hints", "hidden-fallback"], help=argparse.SUPPRESS
+        "--worker", choices=["ai-bridge", "offline", "desktop-defaults", "wanxiang", "hidden-hints", "hidden-fallback"], help=argparse.SUPPRESS
     )
     args = parser.parse_args()
     args.lib = find_library(args.lib)
@@ -584,7 +666,7 @@ def main():
         return 1
     print("PASS 1/5 structure validation", flush=True)
     reports = {}
-    for state in ["offline", "desktop-defaults"] + (["wanxiang", "hidden-hints", "hidden-fallback"] if args.gram else []):
+    for state in ["offline", "desktop-defaults"] + (["ai-bridge", "wanxiang", "hidden-hints", "hidden-fallback"] if args.gram else []):
         log = args.output_dir / (state + ".stdout.log")
         cmd = [
             sys.executable,
