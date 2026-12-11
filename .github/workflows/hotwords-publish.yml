@@ -1,0 +1,60 @@
+name: Publish reviewed hotwords
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hotwords/**'
+      - '!hotwords/**/README.md'
+      - '!hotwords/README.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hotwords-publish
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install 'PyYAML>=6,<7'
+      - name: Build and verify
+        run: |
+          python3 tools/build_hotwords.py --package /tmp/hotwords-pkg
+          python3 tools/validate.py
+          python3 -m unittest discover -s tools/tests -v
+          cd /tmp/hotwords-pkg
+          sha256sum qiwo-hotwords-*.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-hotwords
+          path: |
+            /tmp/hotwords-pkg/qiwo-hotwords-*.tar.gz
+            /tmp/hotwords-pkg/SHA256SUMS
+      - name: Publish release
+        working-directory: /tmp/hotwords-pkg
+        env:
+          GH_TOKEN: ${{ secrets.QIWO_RELEASES_TOKEN }}
+          GH_REPO: LeaWron/qiwo-releases
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "QIWO_RELEASES_TOKEN 未配置；已保存 workflow artifact，跳过远端发布。"
+            exit 0
+          fi
+          base="hotwords-v$(date -u +%Y.%m.%d)"
+          gh api --paginate 'repos/{owner}/{repo}/tags?per_page=100' --jq '.[].name' > tags
+          tag=$(python3 - "$base" <<'PY'
+          import re, sys
+          from pathlib import Path
+          base = sys.argv[1]
+          versions = [int(m[1] or 1) for line in Path("tags").read_text().splitlines()
+                      if (m := re.fullmatch(re.escape(base) + r"(?:\.(\d+))?", line))]
+          print(f"{base}.{max(versions) + 1}" if versions else base)
+          PY
+          )
+          gh release create "$tag" qiwo-hotwords-*.tar.gz SHA256SUMS \
+            --repo "$GH_REPO" --title "齐我热词包 $tag" --notes "已审核热词层。下载后可使用 SHA256SUMS 校验。" --latest=false

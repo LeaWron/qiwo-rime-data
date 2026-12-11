@@ -22,6 +22,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install 'PyYAML>=6,<7'
+      - name: Discover public hotwords
+        env:
+          HOTWORDS_LLM_API_KEY: ${{ secrets.HOTWORDS_LLM_API_KEY }}
+          HOTWORDS_LLM_BASE_URL: ${{ vars.HOTWORDS_LLM_BASE_URL || secrets.HOTWORDS_LLM_BASE_URL }}
+          HOTWORDS_LLM_MODEL: ${{ vars.HOTWORDS_LLM_MODEL || secrets.HOTWORDS_LLM_MODEL }}
+        run: python3 tools/discover_hotwords.py --report /tmp/hotwords-pr-body.md
       - name: Generate and validate offline
         run: |
           python3 tools/build_hotwords.py
@@ -34,9 +40,11 @@ jobs:
           branch: automation/hotwords-update
           title: 'Update reviewed hotword layers'
           commit-message: 'Update generated hotword layers'
-          body: 'Generated from the reviewed inbox with six-month expiry. Local pronunciation, conflict filters and validation passed. Please review before merging.'
+          body-path: /tmp/hotwords-pr-body.md
           add-paths: |
             hotwords/*.dict.yaml
-            hotwords/*.txt
+            hotwords/hotwords_inbox.txt
+            hotwords/archived.txt
+            hotwords/qiwo_hot_cn_en*.txt
             en_dicts/en_inline.dict.yaml
             rime_frost.schema.yaml

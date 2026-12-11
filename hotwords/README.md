@@ -12,7 +12,7 @@ python3 tools/validate.py
 
 热词中文/英文权重 800；混排表为全拼、小鹤分别生成。带 added 且超过 6 个日历月的非 pinned 词从活跃表移入 `archived.txt`；恰好 6 个月仍保留。归档由 inbox 重建，源词不丢失。MCP/Docker/GitHub/Python 为 pinned 常驻开发工具词。
 
-`--llm` 才会尝试远端清洗，读取 `OPENAI_API_KEY` 或 `GITHUB_TOKEN`、`QIWO_LLM_BASE_URL`（OpenAI 兼容、含 `/v1` 的基础 URL），可选 `QIWO_LLM_MODEL`。不满足配置或请求失败时纯规则运行。默认及 CI 完全不调用 LLM；从不打印密钥。
+`--llm` 才会尝试远端清洗，读取 `OPENAI_API_KEY` 或 `GITHUB_TOKEN`、`QIWO_LLM_BASE_URL`（OpenAI 兼容、含 `/v1` 的基础 URL），可选 `QIWO_LLM_MODEL`。不满足配置或请求失败时纯规则运行。构建步骤默认不调用 LLM；从不打印密钥。
 
 发布包包含四份活跃表、归档、GPL LICENSE 和 manifest.json（内容版本、路径、字节数、SHA-256）。在已启用本层的 Qiwo 数据目录解包后重新部署；该包不覆盖用户配置。`en_inline` 属于完整数据更新，不包含在热词增量包内，避免增量包同时改写拼写规则。
 
@@ -31,3 +31,11 @@ python3 tools/validate.py
 中文、原样英文、中文尾段使用 Rime 原生独立分段，中文段保留完整候选、翻页和选重。可使用原生光标导航回到前段继续选词；英文段只去掉分隔符，不显示额外标签。普通无分隔符输入完全走原生解码器。需要恢复旧辅码时，先改掉 inline_en 分隔符，再按两个 schema 注释恢复 frost_aux / aux_lookup_filter 并同步改辅码键。
 
 CI 每周一 UTC 03:17 或手动运行，仅更新 `automation/hotwords-update` PR。需要仓库启用 “Allow GitHub Actions to create and approve pull requests”；流程不直接写默认分支。
+
+## 自动发现与发布
+
+每周审核 PR 会先从近 14 天的 GitHub 高星项目、Hugging Face Trending、三个中文科技 RSS 和中文维基近期热门页面取材。配置 Secret `HOTWORDS_LLM_API_KEY` 可启用 OpenAI 兼容接口提纯。可选 Variables `HOTWORDS_LLM_BASE_URL`、`HOTWORDS_LLM_MODEL` 也支持同名 Secrets，变量优先，默认值分别为 `https://api.openai.com/v1` 和 `gpt-4o-mini`。缺少密钥或接口失败时，仅推荐结构化源的名称和条目。
+
+本地预览用 `python3 tools/discover_hotwords.py --dry-run --report /tmp/hotwords.md`，默认最多 25 条。审核 PR 中的来源和注音，保留的行随 PR 合并。删除候选后重跑构建；永久拒绝的词移入 `rejected.txt`，每行一词，英文忽略大小写。
+
+合并到 main 后，热词数据变化会触发构建、校验和打包，也可手动运行 Publish reviewed hotwords。每次保存压缩包和 SHA256SUMS 到 Actions artifact；配置对 LeaWron/qiwo-releases 拥有 Contents 写权限的 Secret `QIWO_RELEASES_TOKEN` 后，还会发布正式 Release。标签按 UTC 日期生成，同日追加数字序号。
