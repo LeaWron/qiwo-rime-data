@@ -215,7 +215,7 @@ function M.func(input, seg, env)
         if a.near ~= b.near then return a.near > b.near end
         return a.code < b.code
     end)
-    if not env.exact then env.exact = Component.Translator(env.engine, "pinyin_correct", "script_translator") end
+    if not env.exact then env.exact = Component.Translator(env.engine, "pinyin_exact_hint", "script_translator") end
     local function query(code, query_seg)
         env.queries = env.queries + 1
         env.engine.context:set_property("qiwo_correction_queries", tostring(env.queries))

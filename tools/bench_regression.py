@@ -364,8 +364,8 @@ def worker(args):
                       '  "translator/always_show_comments": false\n')
             if args.worker == "hidden-fallback":
                 # Defense-in-depth: also hide the dedicated decoder's comments.
-                patch += ('  "pinyin_correct/spelling_hints": 0\n'
-                          '  "pinyin_correct/always_show_comments": false\n')
+                patch += ('  "pinyin_exact_hint/spelling_hints": 0\n'
+                          '  "pinyin_exact_hint/always_show_comments": false\n')
         (user / (schema + ".custom.yaml")).write_text(patch)
     if args.worker == "ai-bridge":
         server, calls = prepare_ai_probe(user)
@@ -397,6 +397,17 @@ def worker(args):
     if args.worker.startswith("hidden"):
         try:
             rows = check_hidden_hints(runtime, True) + check_hidden_hints(runtime, False)
+            assert compiled["translator"]["spelling_hints"] == 0
+            assert compiled["translator"]["always_show_comments"] is False
+            if args.worker == "hidden-hints":
+                for name in ("pinyin_exact_hint", "pinyin_correct"):
+                    assert compiled[name]["spelling_hints"] == 8
+                    assert compiled[name]["always_show_comments"] is True
+                    assert compiled[name]["comment_format"] == ["xform/^/［/", "xform/$/］/"]
+                for example in correction_examples():
+                    snapshot = runtime.query(example["keys"])
+                    assert snapshot["top1"] == example["expected"], (example, snapshot)
+                print(f"Hidden personal hints: {len(correction_examples())} top-1 recalls PASS", flush=True)
             result = dict(state=args.worker, passed=True, hidden_hints=rows,
                           librime_version=runtime.version)
         finally:
