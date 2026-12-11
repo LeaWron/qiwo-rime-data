@@ -448,3 +448,7 @@ hot_cn_en:
   enable_completion: false
   enable_sentence: false
   initial_quality: 1.5
+
+__patch:
+  - rime_frost_double_pinyin_flypy.custom:/patch?
+  - qiwo_optional_mounts:/flypy?

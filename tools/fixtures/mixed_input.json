@@ -12,7 +12,8 @@
   {
     "schema": "rime_frost",
     "keys": "`",
-    "expected": "`"
+    "expected": "`",
+    "direct_commit": true
   },
   {
     "schema": "rime_frost",
@@ -62,7 +63,8 @@
   {
     "schema": "rime_frost_double_pinyin_flypy",
     "keys": "`",
-    "expected": "`"
+    "expected": "`",
+    "direct_commit": true
   },
   {
     "schema": "rime_frost_double_pinyin_flypy",
@@ -103,5 +105,17 @@
     "schema": "rime_frost_double_pinyin_flypy",
     "keys": "woys`u",
     "expected": "我用u"
+  },
+  {
+    "schema": "rime_frost",
+    "keys": "```",
+    "expected": "```",
+    "direct_commit": true
+  },
+  {
+    "schema": "rime_frost_double_pinyin_flypy",
+    "keys": "```",
+    "expected": "```",
+    "direct_commit": true
   }
 ]

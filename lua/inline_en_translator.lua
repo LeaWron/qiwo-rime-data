@@ -6,12 +6,14 @@ function M.init(env)
 end
 function M.func(input, seg, env)
     if not seg:has_tag("inline_en") then return end
-    local text
-    if input == env.delimiter then
-        text = input
-    else
-        text = input:sub(2)
-        if #input > 1 and input:sub(-1) == env.delimiter then text = text:sub(1, -2) end
+    -- Only a just-opened in-sentence span needs a visible delimiter preview.
+    -- A standalone delimiter is punctuation and never translated here.
+    if input == env.delimiter and seg.start == 0 then return end
+    local text = input:sub(2)
+    if #input > 1 and input:sub(-1) == env.delimiter then
+        text = text:sub(1, -2)
+    elseif input == env.delimiter then
+        text = env.delimiter
     end
     local candidate = Candidate("inline_en", seg.start, seg._end, text, "")
     candidate.preedit = input

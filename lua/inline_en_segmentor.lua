@@ -6,6 +6,9 @@ function M.init(env)
 end
 function M.func(segs, env)
     local start, input = segs:get_current_start_position(), segs.input
+    -- The native punctuator temporarily stages a single idle delimiter.
+    -- Keep its punctuation segment instead of stealing it as inline English.
+    if input == env.delimiter then return true end
     if not input:find(env.delimiter, 1, true) or start >= #input then return true end
     local literal = input:sub(start + 1, start + 1) == env.delimiter
     local boundary

@@ -1,9 +1,8 @@
 # 可选细胞词库
 
-默认仅加载基础 cn_dicts 与 idiom、exthot。下列 18 个扩展包按需启用。
-将需要的文件从 `optional_dicts/cn_dicts_cell/` 复制到部署数据的 `cn_dicts_cell/`，
-再向 `rime_frost.dict.yaml` 的 `import_tables` 添加 `cn_dicts_cell/<包名>`（不带 `.dict.yaml`），重新部署。
-不要只添加 import 而遗漏复制文件。全拼与小鹤共用此词典。
+默认保留基础词库及 idiom、exthot。桌面端在「输入体验设置 → 可选专业细胞词库」勾选领域，可从发布附件安装，也可导入本地领域包或单个 Rime 词典。保存后重新部署全拼及小鹤。两套方案均须包含可选挂载表的引用。用户自定义补丁保存在原处。
+
+运行 `python3 tools/build_optional_dicts.py --package <out_dir>` 生成 13 个领域包和 `optional-dicts.json`。清单中的 tag 由全部压缩包摘要决定。发布时将附件上传到清单指定的 qiwo-releases tag，将同一份清单复制到 qiwo-releases 的 `updates/` 和 qiwo-companion 的 `src-tauri/resources/`。桌面端使用内置清单离线列出领域。默认安装包继续排除 `optional_dicts/`。
 
 “总行数”为文本逻辑行数，包含 YAML 头、注释和空行；“词条行数”为 `...` 后非空且非注释的行数，未经去重，不代表唯一词数。
 三个空壳 media（19 行）、computer（27 行）、music（34 行）已删除。

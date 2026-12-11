@@ -22,6 +22,6 @@ return function(key, env)
             rows[#rows+1] = '{"start":' .. seg.start .. ',"end":' .. seg._end .. ',"tag":' .. quote(seg:has_tag("inline_en") and "inline_en" or (seg:has_tag("abc") and "abc" or "other")) .. ',"status":' .. quote(seg.status) .. ',"candidates":[' .. table.concat(candidates, ',') .. ']}'
         end
     end
-    ctx:set_property("qiwo_regression_probe", '{"segments":[' .. table.concat(rows, ',') .. ']}')
+    ctx:set_property("qiwo_regression_probe", '{"is_composing":' .. tostring(ctx:is_composing()) .. ',"input":' .. quote(ctx.input) .. ',"segments":[' .. table.concat(rows, ',') .. ']}')
     return 1
 end

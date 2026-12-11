@@ -93,7 +93,44 @@ def clean_comments(observation):
                 assert candidate["comment"] == "", candidate
 
 
+def read_commit(runtime):
+    commit = RimeCommit()
+    commit.data_size = C.sizeof(commit) - C.sizeof(C.c_int)
+    if not runtime.get_commit(runtime.sid, C.byref(commit)):
+        return ""
+    text = (commit.text or b"").decode()
+    runtime.free_commit(C.byref(commit))
+    return text
+
+
+def query_example(runtime, example, use_preview=False):
+    read_commit(runtime)  # Discard commits from earlier independent test inputs.
+    if example.get("direct_commit"):
+        runtime.clear(runtime.sid)
+        presses = []
+        for key in example["keys"]:
+            assert runtime.simulate(runtime.sid, key.encode())
+            # Fetch the commit before the F12 observer sends another key event.
+            committed = read_commit(runtime)
+            snapshot = runtime.snapshot()
+            observation = runtime.inspect()
+            assert committed == key, (example, key, committed)
+            assert not observation["is_composing"] and observation["input"] == "", observation
+            assert not observation["segments"] and not snapshot["candidates"], (observation, snapshot)
+            presses.append(dict(commit_text=committed, is_composing=False, candidates=[]))
+        actual = "".join(row["commit_text"] for row in presses)
+        assert actual == example["expected"], (example, actual)
+        observation.update(commit_text=actual, presses=presses)
+    else:
+        snapshot = runtime.query(example["keys"])
+        observation = runtime.inspect()
+        actual = snapshot["preview"] if use_preview else snapshot["top1"]
+    return snapshot, observation, actual
+
+
 def check_native_selection(runtime):
+    # Earlier option-comparison queries may have directly committed punctuation.
+    read_commit(runtime)
     results = []
     for schema, prefix, suffix in [
         ("rime_frost", "woyong", "guanli"),
@@ -392,11 +429,13 @@ def worker(args):
             for example in load(file):
                 runtime.schema(example["schema"])
                 runtime.option("spelling_correction", False)
-                snapshot = runtime.query(example["keys"])
-                observation = runtime.inspect()
+                snapshot, observation, actual = query_example(
+                    runtime, example, use_preview=group == "mixed"
+                )
                 clean_comments(observation)
                 if (
                     group == "mixed"
+                    and not example.get("direct_commit")
                     and example["keys"].endswith("`")
                     and example["keys"].count("`") % 2
                 ):
@@ -405,11 +444,11 @@ def worker(args):
                         literal["tag"] == "inline_en"
                         and literal["candidates"][0]["text"] == "`"
                     ), observation
-                actual = snapshot["preview"] if group == "mixed" else snapshot["top1"]
                 result[group].append(
                     example
                     | dict(
                         top1=actual,
+                        direct_commit_observation=observation if example.get("direct_commit") else None,
                         passed=actual == example["expected"],
                     )
                 )
@@ -548,9 +587,10 @@ def worker(args):
             result["enabled_tracks"] = []
             for example in load("hotwords.json") + load("mixed_input.json"):
                 if example["schema"] == "rime_frost":
-                    snap = runtime.query(example["keys"])
-                    actual = snap["preview"] if "`" in example["keys"] else snap["top1"]
-                    clean_comments(runtime.inspect())
+                    snap, observation, actual = query_example(
+                        runtime, example, use_preview="`" in example["keys"]
+                    )
+                    clean_comments(observation)
                     result["enabled_tracks"].append(
                         example
                         | dict(top1=actual, passed=actual == example["expected"])

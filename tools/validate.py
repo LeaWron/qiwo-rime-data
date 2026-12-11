@@ -428,8 +428,13 @@ def main() -> int:
     check_hotwords_and_inline(parsed)
     check_spelling_correction(parsed)
     full = load_yaml(ROOT / "rime_frost.schema.yaml")
-    if full["ai_fallback"]["hotkey"] != "Control+Shift+G" or full.get("__patch") != ["rime_frost.custom:/patch?", "qiwo_ai_enabled:/patch?"]:
+    if full["ai_fallback"]["hotkey"] != "Control+Shift+G" or full.get("__patch") != ["rime_frost.custom:/patch?", "qiwo_ai_enabled:/patch?", "qiwo_optional_mounts:/full?"]:
         fail("全拼 AI 手动快捷键或可选补丁缺失")
+    flypy = parsed.get(ROOT / "rime_frost_double_pinyin_flypy.schema.yaml", {})
+    if flypy.get("__patch") != ["rime_frost_double_pinyin_flypy.custom:/patch?", "qiwo_optional_mounts:/flypy?"]:
+        fail("双拼可选词库挂载或用户补丁缺失")
+    if (ROOT / "qiwo_optional_mounts.yaml").exists():
+        fail("分发目录不应预装可选词库挂载表")
     if (ROOT / "qiwo_ai_enabled.yaml").exists():
         fail("AI 默认补丁必须为空")
     for name in ("ai_fallback_bridge", "ai_fallback_processor", "ai_fallback_segmentor", "ai_fallback_translator"):

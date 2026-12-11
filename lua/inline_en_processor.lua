@@ -7,6 +7,8 @@ function M.init(env)
 end
 function M.func(key, env)
     local ctx = env.engine.context
+    -- At idle, leave punctuation to Rime (including Markdown fences).
+    if not ctx:is_composing() then return 2 end
     if key:release() or key:ctrl() or key:alt() or key:super() or ctx:get_option("ascii_mode") then return 2 end
     local code = key.keycode
     if code < 32 or code > 126 then return 2 end
@@ -19,13 +21,7 @@ function M.func(key, env)
         count, pos = count + 1, at + 1
     end
     if ch == env.delimiter or count % 2 == 1 or (count > 0 and ch:match("%a")) then
-        -- A standalone delimiter followed by Space commits the punctuation.
-        if prefix == env.delimiter and ch == " " then
-            env.engine:commit_text(env.delimiter)
-            ctx:clear()
-        else
-            ctx:push_input(ch)
-        end
+        ctx:push_input(ch)
         return 1
     end
     return 2
