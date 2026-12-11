@@ -12,31 +12,24 @@ end
 local function canonical(cand)
     return (cand.comment or ""):match("^［([a-z ']+)］$")
 end
-function M.init(env)
-    local config = env.engine.schema.config
-    env.model_available = false
-    if config:get_string("grammar/language") == "wanxiang-lts-zh-hans" then
-        local file = open_data("wanxiang-lts-zh-hans.gram")
-        if file then file:close(); env.model_available = true end
-    end
-    env.engine.context:set_property("qiwo_correction_available", env.model_available and "1" or "0")
-    env.engine.context:set_property("qiwo_correction_queries", "0")
-    env.queries = 0
-    env.delimiter = config:get_string("inline_en/delimiter") or "`"
-    env.max_length = config:get_int("pinyin_correct/max_input_length") or 24
-    env.syllables, env.neighbors = {}, {}
-    if not env.model_available then return end
+-- One entry per data-directory pair for the lifetime of the Lua module.
+-- false records a missing model. Redeployment reloads the module.
+local cache = {}
+local function load_tables()
+    local model = open_data("wanxiang-lts-zh-hans.gram")
+    if not model then return false end
+    model:close()
+    local syllables, word_weights, neighbors = {}, {}, {}
     local file = open_data("cn_dicts/8105.dict.yaml")
     if file then
         for line in file:lines() do
             local code = line:match("^[^#\t]+\t([a-z]+)\t")
-            if code then env.syllables[code] = true end
+            if code then syllables[code] = true end
         end
         file:close()
     end
     -- A small static lexical prior keeps common complete words inside the hard
     -- decoder budget. Read once, never perform dictionary I/O while typing.
-    env.word_weights = {}
     local buckets = {}
     local words = open_data("cn_dicts/base.dict.yaml")
     if words then
@@ -53,7 +46,7 @@ function M.init(env)
     end
     -- Packed immutable strings avoid hundreds of thousands of live Lua objects:
     -- librime-lua runs a full GC when a translation coroutine is destroyed.
-    for key, rows in pairs(buckets) do env.word_weights[key] = "\n" .. table.concat(rows) end
+    for key, rows in pairs(buckets) do word_weights[key] = "\n" .. table.concat(rows) end
     -- Physical QWERTY layout, including diagonal neighbors absent from librime's
     -- horizontal-only map. Shared by substitution and adjacent extra-key guards.
     local positions = {}
@@ -62,13 +55,35 @@ function M.init(env)
         for column = 1, #text do positions[text:sub(column,column)] = {column + offset, row} end
     end
     for key, p in pairs(positions) do
-        env.neighbors[key] = {}
+        neighbors[key] = {}
         for other, q in pairs(positions) do
             if key ~= other and math.abs(p[1]-q[1]) <= 1.05 and math.abs(p[2]-q[2]) <= 1 then
-                env.neighbors[key][other] = true
+                neighbors[key][other] = true
             end
         end
     end
+    return {syllables = syllables, word_weights = word_weights, neighbors = neighbors}
+end
+
+function M.init(env)
+    local config = env.engine.schema.config
+    local tables
+    if config:get_string("grammar/language") == "wanxiang-lts-zh-hans" then
+        local key = rime_api.get_user_data_dir() .. "\0" .. rime_api.get_shared_data_dir()
+        tables = cache[key]
+        if tables == nil then
+            tables = load_tables()
+            cache[key] = tables
+        end
+    end
+    env.model_available = not not tables
+    env.engine.context:set_property("qiwo_correction_available", env.model_available and "1" or "0")
+    env.engine.context:set_property("qiwo_correction_queries", "0")
+    env.queries = 0
+    env.delimiter = config:get_string("inline_en/delimiter") or "`"
+    env.max_length = config:get_int("pinyin_correct/max_input_length") or 24
+    if not tables then return end
+    env.syllables, env.word_weights, env.neighbors = tables.syllables, tables.word_weights, tables.neighbors
 end
 -- Minimum syllable counts at every complete prefix/suffix boundary. No decoder.
 local function boundaries(input, syllables)
