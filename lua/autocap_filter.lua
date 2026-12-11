@@ -40,7 +40,7 @@ local function autocap_filter(input, env)
         if
             text:find("[^%w%p%s]") or                 -- 候选词包含非字母和数字、非标点符号、非空格的字符
             text:find("%s") or                        -- 候选词中包含空格
-            pureText:find("^" .. code) or             -- 输入码完全匹配候选词
+            pureText:sub(1, #code) == code or             -- 输入码完全匹配候选词
             (cand.type ~= "completion" and            -- 单词与其对应的编码不一致
                 pureCode:lower() ~= pureText:lower()) -- 例如 PS - Photoshop
         then
@@ -48,11 +48,11 @@ local function autocap_filter(input, env)
         -- 输入码前 2~10 位大写，候选词转换为全大写
         elseif codeAllUCase then
             text = text:upper()
-            yield(Candidate(cand.type, 0, codeLen, text, cand.comment))
+            yield(Candidate(cand.type, cand.start, cand._end, text, cand.comment))
         -- 输入码首位大写，候选词转换为首位大写
         elseif codeUCase then
             text = text:gsub("^%a", string.upper)
-            yield(Candidate(cand.type, 0, codeLen, text, cand.comment))
+            yield(Candidate(cand.type, cand.start, cand._end, text, cand.comment))
         else
             yield(cand)
         end

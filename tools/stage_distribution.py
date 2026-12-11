@@ -12,6 +12,9 @@ RETIRED_FILES = {'lua/t9_preedit.lua', 'en_dicts/cn_en_abc.txt',
                  'en_dicts/cn_en_sogou.txt', 'en_dicts/cn_en_ziguang.txt'}
 
 
+UNUSED_LUA = {"debuger.lua", "cold_word_drop", "calc_translator.lua"}
+
+
 def remove(path):
     if path.is_dir() and not path.is_symlink():
         shutil.rmtree(path)
@@ -40,11 +43,14 @@ def stage(source, target, desktop=True, license_name='LICENSE.rime-data.txt'):
         for path in (target / 'cn_dicts_cell').glob('*.yaml'):
             if not (source / 'cn_dicts_cell' / path.name).exists():
                 remove(path)
+    for name in UNUSED_LUA:
+        remove(target / "lua" / name)
     for name in RETIRED_FILES:
         remove(target / name)
     shutil.copytree(source, target, dirs_exist_ok=True,
                     ignore=lambda directory, names: [name for name in names
-                        if name in EXCLUDED or name.startswith('.git')
+                        if (Path(directory) == source / "lua" and name in UNUSED_LUA)
+                        or name in EXCLUDED or name.startswith('.git')
                         or name.endswith(('.pyc', '.pyo')) or name == '.DS_Store'])
     if desktop:
         shutil.copyfile(source / 'qiwo_platform.desktop.yaml', target / 'qiwo_platform.yaml')

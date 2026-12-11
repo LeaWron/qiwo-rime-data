@@ -254,7 +254,7 @@ local wNongliData = {
     "535157F",
     "4DA00D6",
     "A5B00CB",
-    "457037C",
+    "457137C",
     "52B00D4",
     "A9A0883",
     "E9500DA",
@@ -332,7 +332,7 @@ local wNongliData = {
     "5AA00CB",
     "76A037B",
     "96D00D3",
-    "4AB0B83",
+    "4AF0B83",
     "4AD00DB",
     "A4D00D0",
     "D0B1680",
@@ -364,10 +364,10 @@ local wNongliData = {
     "C9600D1",
     "D550781",
     "D4A00D9",
-    "DA400CD",
+    "DA500CD",
     "5D5057E",
     "56A00D6",
-    "A6C00CB",
+    "A6D00CB",
     "55D047B",
     "52D00D3",
     "A9B0883",
@@ -377,7 +377,7 @@ local wNongliData = {
     "AD500D7",
     "55A00CD",
     "ABA047C",
-    "A5A00D4",
+    "A5B00D4",
     "52B00CA",
     "B27037A",
     "69300D1",
@@ -463,9 +463,7 @@ end
 local function Analyze(Data)
     local rtn1, rtn2, rtn3, rtn4
     rtn1 = Atoi(string.sub(Data, 1, 3), 16, 2)
-    if string.len(rtn1) < 12 then
-        rtn1 = "0" .. rtn1
-    end
+    rtn1 = string.rep("0", 12 - #rtn1) .. rtn1
     rtn2 = string.sub(Data, 4, 4)
     rtn3 = Atoi(string.sub(Data, 5, 5), 16, 10)
     rtn4 = Atoi(string.sub(Data, -2, -1), 16, 10)
@@ -482,7 +480,7 @@ local function IsLeap(y)
     if not year then
         return nil
     end
-    if math.fmod(year, 400) ~= 0 and math.fmod(year, 4) == 0 or math.fmod(year, 400) == 0 then
+    if math.fmod(year, 100) ~= 0 and math.fmod(year, 4) == 0 or math.fmod(year, 400) == 0 then
         return 366
     else
         return 365
@@ -550,17 +548,17 @@ local function Date2LunarDate(Gregorian)
     Year = tonumber(Gregorian.sub(Gregorian, 1, 4))
     Month = tonumber(Gregorian.sub(Gregorian, 5, 6))
     Day = tonumber(Gregorian.sub(Gregorian, 7, 8))
-    LunarDate3 = Year .. "年" .. Month .."月".. Day .. "日"
-    if Year > 2100 or Year < 1899 or Month > 12 or Month < 1 or Day < 1 or Day > 31 or string.len(Gregorian) < 8 then
-    -- 2024.07.27 这个不能判断不存在的日期，例如 02.31 04.30 等，会显示农历，但不存在 by Mirtle
-        return "无效日期", "无效日期"
-    end
+    if not Year or not Month or not Day or Year < 1899 or Year > 2100 or Month < 1 or Month > 12 then return end
+    local days = {31, IsLeap(Year) == 366 and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+    if Day < 1 or Day > days[Month] then return end
+    local LunarDate3 = Year .. "年" .. Month .. "月" .. Day .. "日"
 
     -- 获取两百年内的农历数据
     Pos = Year - 1900 + 2
     Data0 = wNongliData[Pos - 1]
     Data1 = wNongliData[Pos]
     -- 判断农历年份
+    if not Data1 then return end
     local tb1 = Analyze(Data1)
     MonthInfo = tb1[1]
     LeapInfo = tb1[2]
@@ -571,6 +569,7 @@ local function Date2LunarDate(Gregorian)
     local Date3 = diffDate(Date1, Date2) -- 和当年农历新年相差的天数
     if Date3 < 0 then
         -- print(Data0 .. "-2")
+        if not Data0 then return end
         tb1 = Analyze(Data0)
         Year = Year - 1
         MonthInfo = tb1[1]
@@ -592,7 +591,7 @@ local function Date2LunarDate(Gregorian)
     end
 
     local thisMonth, thisDays, LMonth, LDay, Isleap, LunarDate, LunarDate2, LunarYear, LunarMonth
-    for i = 1, 13 do
+    for i = 1, #thisMonthInfo do
         thisMonth = string.sub(thisMonthInfo, i, i)
         thisDays = 29 + thisMonth
         if Date3 > thisDays then
@@ -619,6 +618,7 @@ local function Date2LunarDate(Gregorian)
         end
     end
 
+    if not LDay then return end
     if Isleap > 0 then
         LunarMonth = "闰" .. cMonName[LMonth]
     else
@@ -653,37 +653,23 @@ end
 local function translator(input, seg, env)
     env.lunar_key_word = env.lunar_key_word or
         (env.engine.schema.config:get_string(env.name_space:gsub('^*', '')) or 'nl')
-    env.gregorian_to_lunar = env.gregorian_to_lunar or
-        (env.engine.schema.config:get_string('recognizer/patterns/gregorian_to_lunar'):sub(2, 2) or 'N')
-    if input == env.lunar_key_word then
-        local date1, date2,date3 = Date2LunarDate(os.date("%Y%m%d"))
-        local lunar_ymd = (Candidate("", seg.start, seg._end, date2, ""))
-        lunar_ymd.quality = 999
-        yield(lunar_ymd)
-        local lunar_date = Candidate("", seg.start, seg._end, date1, "")
-        lunar_date.quality = 999
-        yield(lunar_date)
-        local date = Candidate("", seg.start, seg._end, date3, "")
-        date.quality = 999
-        yield(date)
-    elseif env.gregorian_to_lunar ~= '' and input:sub(1, 1) == env.gregorian_to_lunar then
-        local date1, date2, date3 = Date2LunarDate(input:sub(2))
-        local lunar_ymd = (Candidate("", seg.start, seg._end, date2, ""))
-        lunar_ymd.quality = 999
-        yield(lunar_ymd)
-        local lunar_date = Candidate("", seg.start, seg._end, date1, "")
-        lunar_date.quality = 999
-        yield(lunar_date)
-        local date = Candidate("", seg.start, seg._end, date3, "")
-        date.quality = 999
-        yield(date)
+    local date
+    if input == env.lunar_key_word and seg:has_tag("abc") then
+        date = os.date("%Y%m%d")
+    elseif seg:has_tag("gregorian_to_lunar") and #input == 9 and input:sub(2):match("^%d+$") then
+        local pattern = env.engine.schema.config:get_string('recognizer/patterns/gregorian_to_lunar')
+        if input:sub(1, 1) ~= (pattern and pattern:sub(2, 2) or 'N') then return end
+        date = input:sub(2)
+    else
+        return
     end
-end
-
-local function yield_cand(seg, text)
-    local cand = Candidate('', seg.start, seg._end, text, '')
-    cand.quality = 1000000
-    yield(cand)
+    local cycle, lunar, solar = Date2LunarDate(date)
+    if not solar then return end
+    for _, text in ipairs({lunar, cycle, solar}) do
+        local cand = Candidate("", seg.start, seg._end, text, "")
+        cand.quality = 999
+        yield(cand)
+    end
 end
 
 return translator

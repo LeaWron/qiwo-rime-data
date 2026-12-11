@@ -1,11 +1,16 @@
 -- Exact standalone hotword candidates for both schemas. They do not enter the
 -- flypy decoder graph, and completion/Chinese sentence decoding is unaffected.
 local M = {}
+local cache = {}
 function M.init(env)
+    local key = rime_api.get_user_data_dir() .. "\0" .. rime_api.get_shared_data_dir()
+    env.words = cache[key]
+    if env.words then return end
     env.words = {}
+    cache[key] = env.words
     local file = io.open(rime_api.get_user_data_dir() .. "/hotwords/qiwo_hot_en.dict.yaml", "r")
         or io.open(rime_api.get_shared_data_dir() .. "/hotwords/qiwo_hot_en.dict.yaml", "r")
-    assert(file, "Missing generated hotwords/qiwo_hot_en.dict.yaml")
+    if not file then return end
     local body = false
     for line in file:lines() do
         if line == "..." then body = true

@@ -1,8 +1,9 @@
+local delimiter = require("inline_en_delimiter")
 -- Keep Chinese and literal spans as native independent Rime segments. Returning
 -- false seals each boundary before abc_segmentor can merge across a delimiter.
 local M = {}
 function M.init(env)
-    env.delimiter = env.engine.schema.config:get_string("inline_en/delimiter") or "`"
+    env.delimiter = delimiter(env)
 end
 function M.func(segs, env)
     local start, input = segs:get_current_start_position(), segs.input

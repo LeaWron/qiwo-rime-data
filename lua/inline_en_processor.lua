@@ -1,9 +1,9 @@
+local delimiter = require("inline_en_delimiter")
 -- Capture raw ASCII inside a configured literal delimiter, before the speller.
 -- Outside a literal, ordinary punctuation/selection/editing remains with Rime.
 local M = {}
 function M.init(env)
-    env.delimiter = env.engine.schema.config:get_string("inline_en/delimiter") or "`"
-    assert(#env.delimiter == 1 and env.delimiter:match("%p"), "inline_en/delimiter must be one ASCII punctuation character")
+    env.delimiter = delimiter(env)
 end
 function M.func(key, env)
     local ctx = env.engine.context

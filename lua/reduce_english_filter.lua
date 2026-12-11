@@ -12,7 +12,7 @@ function M.init(env)
     env.name_space = env.name_space:gsub("^*", "")
 
     -- 要降低到的位置
-    M.idx = config:get_int(env.name_space .. "/idx")
+    env.idx = config:get_int(env.name_space .. "/idx") or 2
 
     -- 所有 3~4 位长度、前 2~3 位是完整拼音、最后一位是声母的单词
     local all = { "aid", "aim", "air", "and", "ann", "ant", "any", "bad", "bag", "bail", "bait", "bam", "ban", "band",
@@ -54,38 +54,38 @@ function M.init(env)
         "eg",
         "my", "mt", "dj", "as", "js", "cs", "ak", "ps", "cd", "cn", "hk", "bt", "pk", "ml"
     }
-    M.all = {}
+    env.all = {}
     for _, v in ipairs(all) do
-        M.all[v] = true
+        env.all[v] = true
     end
 
     -- 自定义
-    M.words = {}
+    env.words = {}
     local list = config:get_list(env.name_space .. "/words")
     local listSize = list and list.size or 0
     for i = 0, listSize - 1 do
         local word = list:get_value_at(i).value
-        M.words[word] = true
+        env.words[word] = true
     end
 
     -- 模式
     local mode = config:get_string(env.name_space .. "/mode")
     if mode == "custom" then
-        M.map = M.words
+        env.map = env.words
     elseif mode == "none" then
-        M.map = {}
-    else -- 默认 mode 为 all 且合并 M.all 和 words
-        for key in pairs(M.words) do
-            M.all[key] = true
+        env.map = {}
+    else -- 默认 mode 为 all 且合并 env.all 和 words
+        for key in pairs(env.words) do
+            env.all[key] = true
         end
-        M.map = M.all
+        env.map = env.all
     end
 end
 
 function M.func(input, env)
     -- filter start
     local code = env.engine.context.input
-    if M.map[code] then
+    if env.map[code] then
         local pending_cands = {}
         local index = 0
         for cand in input:iter() do
@@ -96,13 +96,11 @@ function M.func(input, env)
             else
                 table.insert(pending_cands, cand)
             end
-            if index >= M.idx + #pending_cands - 1 then
-                for _, cand in ipairs(pending_cands) do
-                    yield(cand)
-                end
+            if index >= env.idx + #pending_cands - 1 then
                 break
             end
         end
+        for _, cand in ipairs(pending_cands) do yield(cand) end
     end
 
     -- yield other

@@ -49,6 +49,7 @@ local function formatNum(num, t)
         wordFigure = { "零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖" }
     end
     if string.len(num) > 4 or tonumber(num) == 0 then return wordFigure[1] end
+    if num:match("^0+$") then return wordFigure[1] .. wordFigure[4] end
     local lens = string.len(num)
     for i = 1, lens do
         local n = wordFigure[tonumber(string.sub(num, -i, -i)) + 1]
@@ -72,6 +73,7 @@ local function number2cnChar(num, flag, digitUnit, wordFigure) --flag=0中文小
         digitUnit = digitUnit or { [1] = "万", [2] = "亿" }
         wordFigure = wordFigure or { [1] = "零", [2] = "壹", [3] = "拾", [4] = "元" }
     end
+    if num:match("^0+$") then return wordFigure[1] .. wordFigure[4] end
     local lens = string.len(num)
     if lens < 5 then
         result = formatNum(num, flag)
@@ -144,18 +146,13 @@ local function number_translatorFunc(num)
 end
 
 local function number_translator(input, seg, env)
-    -- 获取 recognizer/patterns/number 的第 2 个字符作为触发前缀
-    env.number_keyword = env.number_keyword or
-        env.engine.schema.config:get_string('recognizer/patterns/number'):sub(2, 2)
-    local str, num, numberPart
-    if env.number_keyword ~= '' and input:sub(1, 1) == env.number_keyword then
-        str = string.gsub(input, "^(%a+)", "")
-        numberPart = number_translatorFunc(str)
-        if str and #str > 0 and #numberPart > 0 then
-            for i = 1, #numberPart do
-                yield(Candidate(input, seg.start, seg._end, numberPart[i][1], numberPart[i][2]))
-            end
-        end
+    if not seg:has_tag("number") then return end
+    local pattern = env.engine.schema.config:get_string('recognizer/patterns/number')
+    if not pattern or input:sub(1, 1) ~= pattern:sub(2, 2) then return end
+    local str = input:sub(2)
+    if #str == 0 or not str:match("^%d+%.?%d*$") then return end
+    for _, row in ipairs(number_translatorFunc(str)) do
+        yield(Candidate(input, seg.start, seg._end, row[1], row[2]))
     end
 end
 

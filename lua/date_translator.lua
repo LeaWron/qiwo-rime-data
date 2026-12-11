@@ -12,16 +12,17 @@ local M = {}
 function M.init(env)
     local config = env.engine.schema.config
     env.name_space = env.name_space:gsub('^*', '')
-    M.date = config:get_string(env.name_space .. '/date') or 'rq'
-    M.time = config:get_string(env.name_space .. '/time') or 'sj'
-    M.week = config:get_string(env.name_space .. '/week') or 'xq'
-    M.datetime = config:get_string(env.name_space .. '/datetime') or 'dt'
-    M.timestamp = config:get_string(env.name_space .. '/timestamp') or 'ts'
+    env.date = config:get_string(env.name_space .. '/date') or 'rq'
+    env.time = config:get_string(env.name_space .. '/time') or 'sj'
+    env.week = config:get_string(env.name_space .. '/week') or 'xq'
+    env.datetime = config:get_string(env.name_space .. '/datetime') or 'dt'
+    env.timestamp = config:get_string(env.name_space .. '/timestamp') or 'ts'
 end
 
 function M.func(input, seg, env)
+    if not seg:has_tag("abc") then return end
     -- 日期
-    if (input == M.date) then
+    if (input == env.date) then
         local current_time = os.time()
         yield_cand(seg, os.date('%Y-%m-%d', current_time))
         yield_cand(seg, os.date('%Y/%m/%d', current_time))
@@ -30,13 +31,13 @@ function M.func(input, seg, env)
         yield_cand(seg, os.date('%Y年%m月%d日', current_time):gsub('年0', '年'):gsub('月0','月'))
 
     -- 时间
-    elseif (input == M.time) then
+    elseif (input == env.time) then
         local current_time = os.time()
         yield_cand(seg, os.date('%H:%M', current_time))
         yield_cand(seg, os.date('%H:%M:%S', current_time))
 
     -- 星期
-    elseif (input == M.week) then
+    elseif (input == env.week) then
         local current_time = os.time()
         local week_tab = {'日', '一', '二', '三', '四', '五', '六'}
         local text = week_tab[tonumber(os.date('%w', current_time) + 1)]
@@ -44,15 +45,15 @@ function M.func(input, seg, env)
         yield_cand(seg, '礼拜' .. text)
         yield_cand(seg, '周' .. text)
 
-    -- ISO 8601/RFC 3339 的时间格式 （固定东八区）（示例 2022-01-07T20:42:51+08:00）
-    elseif (input == M.datetime) then
+    -- ISO 8601/RFC 3339 的时间格式 （示例 2022-01-07T20:42:51+08:00）
+    elseif (input == env.datetime) then
         local current_time = os.time()
-        yield_cand(seg, os.date('%Y-%m-%dT%H:%M:%S+08:00', current_time))
+        yield_cand(seg, os.date('%Y-%m-%dT%H:%M:%S', current_time) .. os.date('%z', current_time):gsub('(%d%d)$', ':%1'))
         yield_cand(seg, os.date('%Y-%m-%d %H:%M:%S', current_time))
         yield_cand(seg, os.date('%Y%m%d%H%M%S', current_time))
 
     -- 时间戳（十位数，到秒，示例 1650861664）
-    elseif (input == M.timestamp) then
+    elseif (input == env.timestamp) then
         local current_time = os.time()
         yield_cand(seg, string.format('%d', current_time))
     end

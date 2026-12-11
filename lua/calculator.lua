@@ -5,12 +5,7 @@ local M = {}
 function M.init(env)
   local config = env.engine.schema.config
   env.name_space = env.name_space:gsub('^*', '')
-  M.prefix = config:get_string(env.name_space .. '/trigger') or 'V'
-  M.prefixes = { M.prefix }
-  local lowerPrefix = M.prefix:lower()
-  if lowerPrefix ~= M.prefix then
-    table.insert(M.prefixes, lowerPrefix)
-  end
+  env.prefix = config:get_string(env.name_space .. '/trigger') or 'V'
 end
 
 local function startsWith(str, start)
@@ -44,7 +39,7 @@ calcPlugin["sin"] = sin
 
 -- 双曲正弦
 local function sinh(x)
-  return math.sinh(x)
+  return math.sinh and math.sinh(x) or (math.exp(x) - math.exp(-x)) / 2
 end
 calcPlugin["sinh"] = sinh
 
@@ -62,7 +57,7 @@ calcPlugin["cos"] = cos
 
 -- 双曲余弦
 local function cosh(x)
-  return math.cosh(x)
+  return math.cosh and math.cosh(x) or (math.exp(x) + math.exp(-x)) / 2
 end
 calcPlugin["cosh"] = cosh
 
@@ -80,7 +75,9 @@ calcPlugin["tan"] = tan
 
 -- 双曲正切
 local function tanh(x)
-  return math.tanh(x)
+  if math.tanh then return math.tanh(x) end
+  local e = math.exp(-2 * math.abs(x))
+  return (x < 0 and -1 or 1) * (1 - e) / (1 + e)
 end
 calcPlugin["tanh"] = tanh
 
@@ -94,7 +91,7 @@ calcPlugin["atan"] = atan
 -- 返回范围从−π到π （以弧度为单位），其中负角度表示向下旋转，正角度表示向上旋转
 -- 它与传统的 math.atan(y/x) 函数相比，具有更好的数学定义，因为它能够正确处理边界情况（例如x=0）
 local function atan2(y, x)
-  return math.atan2(y, x)
+  return math.atan2 and math.atan2(y, x) or math.atan(y, x)
 end
 calcPlugin["atan2"] = atan2
 
@@ -119,7 +116,7 @@ calcPlugin["rad"] = rad
 
 -- 返回 x*2^y
 local function ldexp(x, y)
-  return math.ldexp(x, y)
+  return math.ldexp and math.ldexp(x, y) or x * 2^y
 end
 calcPlugin["ldexp"] = ldexp
 
@@ -158,7 +155,7 @@ local function log10(x)
   -- 不能为负数或0
   if x <= 0 then return nil end
 
-  return math.log10(x)
+  return math.log10 and math.log10(x) or math.log(x, 10)
 end
 calcPlugin["log10"] = log10
 
@@ -205,11 +202,11 @@ calcPlugin["var"] = variance
 
 -- 阶乘
 local function factorial(x)
-  -- 不能为负数
-  if x < 0 then return nil end
+  -- 170! is the largest factorial representable as a finite double.
+  if type(x) ~= "number" or x < 0 or x > 170 or x % 1 ~= 0 then return nil end
   if x == 0 or x == 1 then return 1 end
 
-  local result = 1
+  local result = x <= 20 and 1 or 1.0
   for i = 1, x do
     result = result * i
   end
@@ -226,14 +223,9 @@ end
 
 -- 简单计算器
 function M.func(input, seg, env)
-  local prefix = nil
-  for _, candidatePrefix in ipairs(M.prefixes) do
-    if startsWith(input, candidatePrefix) then
-      prefix = candidatePrefix
-      break
-    end
-  end
-  if not prefix then return end
+  if not seg:has_tag("calculator") then return end
+  local prefix = env.prefix
+  if not startsWith(input, prefix) then return end
   -- 提取算式
   local express = truncateFromStart(input, prefix)
   -- 算式长度 < 2 直接终止(没有计算意义)
@@ -247,8 +239,9 @@ function M.func(input, seg, env)
   local code = replaceToFactorial(express)
 
   local success, result = pcall(load("return " .. code, "calculate", "t", calcPlugin))
-  if success and result == nil then return end -- 普通 v 开头拼音不是算式，避免 nil 候选
   if success then
+    if type(result) ~= "number" and type(result) ~= "string" then return end
+    result = tostring(result)
     yield(Candidate(input, seg.start, seg._end, result, ""))
     yield(Candidate(input, seg.start, seg._end, express .. "=" .. result, ""))
   else

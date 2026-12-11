@@ -41,7 +41,6 @@ switches:
     states: [ 翻译关, 翻译开 ]
 
   - name: mars
-    reset: 0
     states: [ 地, 煋 ] #火星文
 
   - name: chaifen
@@ -95,8 +94,8 @@ engine:
     - lua_translator@*force_gc           # 暴力 GC
     - lua_translator@*calculator    # 计算器
   filters:
-    - lua_filter@*is_in_user_dict # 用户词典的词加上一个*
     - lua_filter@*corrector                          # 错音错字提示
+    - lua_filter@*is_in_user_dict # 用户词典的词加上一个*
     - reverse_lookup_filter@radical_reverse_lookup  # 部件拆字滤镜
     - lua_filter@*autocap_filter                     # 英文自动大写
     - lua_filter@*v_filter                           # v 模式 symbols 优先
@@ -567,20 +566,20 @@ speller:
     - derive/([qjlxn])iang$/$1aing/
     - derive/([qjlxn])iang$/$1inag/
     # ua
-    - derive/([g|k|h|zh|sh])ua$/$1au/
+    - derive/(g|k|h|zh|sh)ua$/$1au/
     # uai
-    - derive/([g|h|k|zh|ch|sh])uai$/$1aui/
-    # - derive/([g|h|k|zh|ch|sh])uai$/$1uia/ # 和「会啊、追啊」等常用词有冲突
+    - derive/(g|h|k|zh|ch|sh)uai$/$1aui/
+    # - derive/(g|h|k|zh|ch|sh)uai$/$1uia/ # 和「会啊、追啊」等常用词有冲突
     # uan
     - derive/([qrtysdghjklzxcn])uan$/$1aun/
     # - derive/([qrtysdghjklzxcn])uan$/$1una/ # 和「去哪、露娜」等常用词有冲突
     # ue
     - derive/([nlyjqx])ue$/$1eu/
     # uang
-    - derive/([g|h|k|zh|ch|sh])uang$/$1aung/
-    - derive/([g|h|k|zh|ch|sh])uang$/$1uagn/
-    - derive/([g|h|k|zh|ch|sh])uang$/$1unag/
-    - derive/([g|h|k|zh|ch|sh])uang$/$1augn/
+    - derive/(g|h|k|zh|ch|sh)uang$/$1aung/
+    - derive/(g|h|k|zh|ch|sh)uang$/$1uagn/
+    - derive/(g|h|k|zh|ch|sh)uang$/$1unag/
+    - derive/(g|h|k|zh|ch|sh)uang$/$1augn/
     # iong
     - derive/([jqx])iong$/$1inog/
     - derive/([jqx])iong$/$1oing/
@@ -616,8 +615,7 @@ hot_cn_en:
   enable_sentence: false
   initial_quality: 1.5
 
-# 由 Lua 按需构造 script_translator@pinyin_correct；不得直接加入 engine/translators，
-# 否则即使开关关闭也会执行纠错查询。继承主翻译器的词典/语法与候选配置。
+# Lua 纠错配置，供 pinyin_exact_hint 继承。
 pinyin_correct:
   __include: translator
   # Dedicated exact decoder: never inherit the main translator's hidden hints.
@@ -634,12 +632,6 @@ pinyin_correct:
 # Internal decoder used by the correction gate, independent of display preferences.
 pinyin_exact_hint:
   __include: pinyin_correct
-  enable_correction: false
-  spelling_hints: 8
-  always_show_comments: true
-  comment_format:
-    - xform/^/［/
-    - xform/$/］/
 
 # Empty unless the desktop companion has enabled the local bridge.
 ai_fallback:
@@ -648,3 +640,4 @@ __patch:
   - rime_frost.custom:/patch?
   - qiwo_ai_enabled:/patch?
   - qiwo_optional_mounts:/full?
+  - qiwo_fuzzy_enabled:/patch?

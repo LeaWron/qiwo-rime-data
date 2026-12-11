@@ -13,6 +13,7 @@
 
 local M = {}
 
+local cache = {}
 local corrections_file = "/cn_dicts/corrections.dict.yaml"
 
 local function load_corrections()
@@ -47,23 +48,25 @@ function M.init(env)
     env.keep_comment = config:get_bool('translator/keep_comments')
     local delimiter = config:get_string('speller/delimiter')
     if delimiter and #delimiter > 0 and delimiter:sub(1,1) ~= ' ' then
-        env.delimiter = delimiter:sub(1,1)
+        env.delimiter = delimiter:sub(1,1):gsub("(%W)", "%%%1")
     end
     env.name_space = env.name_space:gsub('^*', '')
-    M.style = config:get_string(env.name_space) or '{comment}'
-    M.corrections = load_corrections()
+    env.style = config:get_string(env.name_space) or '{comment}'
+    local key = rime_api.get_user_data_dir() .. "\0" .. (rime_api.get_shared_data_dir and rime_api.get_shared_data_dir() or "")
+    cache[key] = cache[key] or load_corrections()
+    env.corrections = cache[key]
 end
 
 function M.func(input, env)
     for cand in input:iter() do
         -- cand.comment 是目前输入的词汇的完整拼音
-        local pinyin = cand.type ~= "spelling_correction" and cand:get_genuine().type ~= "spelling_correction" and cand.comment:match("^［(.-)］$")
+        local pinyin = cand.type ~= "spelling_correction" and cand:get_genuine().type ~= "spelling_correction" and (cand.comment or ""):match("^［(.-)］$")
         if pinyin and #pinyin > 0 then
             local correction_pinyin = pinyin
             if env.delimiter then
                 correction_pinyin = correction_pinyin:gsub(env.delimiter,' ')
             end
-            local corrections = M.corrections[correction_pinyin]
+            local corrections = env.corrections[correction_pinyin]
             local correction_comment
             if corrections then
                 for i = #corrections, 1, -1 do
@@ -75,10 +78,10 @@ function M.func(input, env)
                 end
             end
             if correction_comment then
-                cand:get_genuine().comment = string.gsub(M.style, "{comment}", correction_comment)
+                cand:get_genuine().comment = string.gsub(env.style, "{comment}", function() return correction_comment end)
             else
                 if env.keep_comment then
-                    cand:get_genuine().comment = string.gsub(M.style, "{comment}", pinyin)
+                    cand:get_genuine().comment = string.gsub(env.style, "{comment}", function() return pinyin end)
                 else
                     cand:get_genuine().comment = ""
                 end

@@ -72,7 +72,7 @@ function M.init(env)
     local set = {}
     for i = 0, list.size - 1 do
         local preedit, texts = list:get_value_at(i).value:match("([^\t]+)\t(.+)")
-        if #preedit > 0 and #texts > 0 then
+        if preedit and texts then
             set[preedit:gsub(" ", "")] = true
         end
     end
@@ -107,7 +107,7 @@ function M.init(env)
     env.pin_cands = {}
     for i = 0, list.size - 1 do
         local preedit, texts = list:get_value_at(i).value:match("([^\t]+)\t(.+)")
-        if #preedit > 0 and #texts > 0 then
+        if preedit and texts then
             -- 按照 " > " 或 " " 分割词汇
             local delimiter = "\0"
             if texts:find(" > ") then
@@ -124,7 +124,7 @@ function M.init(env)
             end
 
             -- 额外处理包含空格的 preedit，增加最后一个拼音的首字母和 zh, ch, sh 的简码
-            if preedit:find(" ") then
+            if preedit:match("^.+%s%S+$") then
                 local preceding_part, last_part = preedit:match("^(.+)%s(%S+)$")
                 local p1, p2 = "", ""
                 -- p1 生成最后一个拼音的首字母简码拼写（最后一个空格后的首字母），如 ni hao 生成 nih
@@ -141,7 +141,10 @@ function M.init(env)
                                 table.insert(env.pin_cands[p], text)
                             end
                         else
-                            env.pin_cands[p] = env.pin_cands[preedit_no_spaces]
+                            env.pin_cands[p] = {}
+                            for j, text in ipairs(env.pin_cands[preedit_no_spaces]) do
+                                env.pin_cands[p][j] = text
+                            end
                         end
                     end
                 end
@@ -192,7 +195,7 @@ function M.func(input, env)
     local pined_count = 0
 
     for cand in input:iter() do
-        local preedit = cand.preedit:gsub(" ", "") -- 对比去掉空格的 cand.preedit
+        local preedit = (cand.preedit or ""):gsub(" ", "") -- 对比去掉空格的 cand.preedit
         local texts = env.pin_cands[preedit]
 
         if texts == nil then
@@ -213,7 +216,7 @@ function M.func(input, env)
             end
             -- 要置顶的放到 pined 中，其余的放到 others
             local idx = find_index(texts, cand.text)
-            if idx ~= 0 then
+            if idx ~= 0 and pined[idx] == "" then
                 pined[idx] = cand
                 pined_count = pined_count + 1
             else

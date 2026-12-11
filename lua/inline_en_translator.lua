@@ -1,8 +1,9 @@
+local delimiter = require("inline_en_delimiter")
 -- Translate exactly one literal span. Chinese menus, paging and selection are
 -- owned entirely by the native script_translator, never manually concatenated.
 local M = {}
 function M.init(env)
-    env.delimiter = env.engine.schema.config:get_string("inline_en/delimiter") or "`"
+    env.delimiter = delimiter(env)
 end
 function M.func(input, seg, env)
     if not seg:has_tag("inline_en") then return end
@@ -15,6 +16,7 @@ function M.func(input, seg, env)
     elseif input == env.delimiter then
         text = env.delimiter
     end
+    if text == "" then return end
     local candidate = Candidate("inline_en", seg.start, seg._end, text, "")
     candidate.preedit = input
     candidate.quality = 100

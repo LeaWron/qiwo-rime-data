@@ -119,6 +119,7 @@ end
 -- Rime 候选文本是 UTF-8，不能直接用字节下标当作汉字位置。
 local function split_chars(text)
     local chars = {}
+    if not utf8.len(text) then return chars end
     for _, codepoint in utf8.codes(text) do
         chars[#chars + 1] = utf8.char(codepoint)
     end
@@ -164,12 +165,11 @@ end
 -- 它会扫描候选里的所有字：
 --   - 一码辅码：命中任意一个辅助码以该键开头的字；
 --   - 两码辅码：可以命中某个字的完整辅码，也可以跨字按顺序匹配。
-local function candidate_matches(aux_table, text, aux)
-    if text == "" or aux == "" then
+local function candidate_matches(aux_table, chars, aux)
+    if #chars == 0 or aux == "" then
         return false
     end
 
-    local chars = split_chars(text)
     for i = 1, #chars do
         if char_matches_prefix(aux_table, chars[i], aux) then
             return true
@@ -191,6 +191,7 @@ local function collect_candidates(input)
             cand = cand,
             chars = split_chars(cand.text),
         }
+        if #candidates >= 300 then break end
     end
     return candidates
 end
@@ -350,7 +351,7 @@ function M.func(input, env)
     for i = 1, #candidates do
         local item = candidates[i]
         if not yielded[item] then
-            if (not has_variant_match) and candidate_matches(aux_table, item.cand.text, aux) then
+            if (not has_variant_match) and candidate_matches(aux_table, item.chars, aux) then
                 yield(item.cand)
             end
         end

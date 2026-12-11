@@ -36,7 +36,6 @@ switcher:
     - chaifen
     - mars
     - ascii_punct
-    - pin_cand
     - spelling_correction       # 全拼邻键纠错：不设 reset，按设备记忆
     - auto_commit_spacing       # Qiwo 追加：中英数字自动空格，需记忆
   fold_options: true            # 呼出时是否折叠，多方案时建议折叠 true ，一个方案建议展开 false

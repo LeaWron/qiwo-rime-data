@@ -1,6 +1,7 @@
+local delimiter = require("inline_en_delimiter")
 -- Bounded exact-decoder correction: both the saved option and an installed
--- Wanxiang model are required. File checks and syllable loading happen at init
--- only; the disabled/unavailable path never constructs or queries a decoder.
+-- Wanxiang model are required. Init probes the model. The first eligible
+-- correction loads the shared dictionaries, before constructing a decoder.
 local M = {}
 local function open_data(name)
     return io.open(rime_api.get_user_data_dir() .. "/" .. name, "rb")
@@ -13,12 +14,8 @@ local function canonical(cand)
     return (cand.comment or ""):match("^［([a-z ']+)］$")
 end
 -- One entry per data-directory pair for the lifetime of the Lua module.
--- false records a missing model. Redeployment reloads the module.
 local cache = {}
 local function load_tables()
-    local model = open_data("wanxiang-lts-zh-hans.gram")
-    if not model then return false end
-    model:close()
     local syllables, word_weights, neighbors = {}, {}, {}
     local file = open_data("cn_dicts/8105.dict.yaml")
     if file then
@@ -29,7 +26,7 @@ local function load_tables()
         file:close()
     end
     -- A small static lexical prior keeps common complete words inside the hard
-    -- decoder budget. Read once, never perform dictionary I/O while typing.
+    -- decoder budget. The packed tables are shared across sessions.
     local buckets = {}
     local words = open_data("cn_dicts/base.dict.yaml")
     if words then
@@ -67,27 +64,24 @@ end
 
 function M.init(env)
     local config = env.engine.schema.config
-    local tables
+    env.model_available = false
     if config:get_string("grammar/language") == "wanxiang-lts-zh-hans" then
-        local key = rime_api.get_user_data_dir() .. "\0" .. rime_api.get_shared_data_dir()
-        tables = cache[key]
-        if tables == nil then
-            tables = load_tables()
-            cache[key] = tables
+        env.cache_key = rime_api.get_user_data_dir() .. "\0" .. rime_api.get_shared_data_dir()
+        local model = open_data("wanxiang-lts-zh-hans.gram")
+        if model then
+            model:close()
+            env.model_available = true
         end
     end
-    env.model_available = not not tables
     env.engine.context:set_property("qiwo_correction_available", env.model_available and "1" or "0")
     env.engine.context:set_property("qiwo_correction_queries", "0")
     env.queries = 0
-    env.delimiter = config:get_string("inline_en/delimiter") or "`"
+    env.delimiter = delimiter(env)
     env.max_length = config:get_int("pinyin_correct/max_input_length") or 24
-    if not tables then return end
-    env.syllables, env.word_weights, env.neighbors = tables.syllables, tables.word_weights, tables.neighbors
 end
 -- Minimum syllable counts at every complete prefix/suffix boundary. No decoder.
-local function boundaries(input, syllables)
-    local n, pref, suff = #input, {[0]=0}, {[#input+1]=0}
+local function prefix_boundaries(input, syllables)
+    local n, pref = #input, {[0]=0}
     for i = 1, n do
         for size = 1, math.min(6, i) do
             local previous = pref[i-size]
@@ -96,6 +90,11 @@ local function boundaries(input, syllables)
             end
         end
     end
+    return pref
+end
+local function boundaries(input, syllables)
+    local pref = prefix_boundaries(input, syllables)
+    local n, suff = #input, {[#input+1]=0}
     for i = n, 1, -1 do
         for size = 1, math.min(6,n-i+1) do
             local following = suff[i+size]
@@ -107,7 +106,7 @@ local function boundaries(input, syllables)
     return pref, suff
 end
 local function is_complete_pinyin(input, env)
-    local pref = boundaries(input, env.syllables)
+    local pref = prefix_boundaries(input, env.syllables)
     return pref[#input]
 end
 -- Comments are presentation, not a correctness prerequisite. Prefer the actual
@@ -125,7 +124,7 @@ local function candidate_spelling(cand, env, code)
         if #tokens > 0 then return table.concat(tokens, " ") end
     end
     if not code then return end
-    local pref = boundaries(code, env.syllables)
+    local pref = prefix_boundaries(code, env.syllables)
     if not pref[#code] or pref[#code] ~= utf8.len(cand.text) then return end
     local position = #code
     while position > 0 do
@@ -179,6 +178,11 @@ function M.func(input, seg, env)
     -- Mixed spans retain native Chinese selection; only correct standalone input.
     if env.engine.context.input:find(env.delimiter, 1, true) then return end
     if not seg:has_tag("abc") or not input:match("^[a-z]+$") or #input < 4 or #input > env.max_length then return end
+    if not env.syllables then
+        local tables = cache[env.cache_key] or load_tables()
+        cache[env.cache_key] = tables
+        env.syllables, env.word_weights, env.neighbors = tables.syllables, tables.word_weights, tables.neighbors
+    end
     local pref_ok, suff_ok = boundaries(input, env.syllables)
     -- Short strings can be valid syllables yet contain a typo (gong/xu/o).
     -- Leave complete sentences entirely to the normal translator.
@@ -280,6 +284,7 @@ function M.func(input, seg, env)
         if a.spelling ~= b.spelling then return a.spelling < b.spelling end
         return a.cand.text < b.cand.text
     end)
+    local exact_spelling = exact and candidate_spelling(exact, env, input)
     for index, row in ipairs(rows) do
         if index > 4 then break end
         local comment = ""
@@ -291,7 +296,6 @@ function M.func(input, seg, env)
                                     row.cand.text, comment)
         candidate.preedit = input -- Never replace the user's typed spelling.
         candidate.quality = row.quality
-        local exact_spelling = exact and candidate_spelling(exact, env, input)
         if exact and exact._end == seg._end and exact.quality > 0 and exact_spelling and compact(exact_spelling) == input then
             candidate.quality = math.min(candidate.quality, exact.quality - 0.01)
         end
