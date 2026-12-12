@@ -10,43 +10,33 @@ sort: by_weight
 低秩适配	di zhi shi pei	800
 偏好优化	pian hao you hua	800
 全量微调	quan liang wei tiao	800
-兰香如故	lan xiang ru gu	800
 具身智能	ju shen zhi neng	800
 参数高效微调	can shu gao xiao wei tiao	800
 可观测性	ke guan ce xing	800
-史前巨兽	shi qian ju shou	800
 合成数据	he cheng shu ju	800
 向量数据库	xiang liang shu ju ku	800
-四六级翻译	si liu ji fan yi	800
 多模态模型	duo mo tai mo xing	800
 大语言模型	da yu yan mo xing	800
 奖励模型	jiang li mo xing	800
-嫁金钗	jia jin chai	800
 容器编排	rong qi bian pai	800
 嵌入模型	qian ru mo xing	800
 工具调用	gong ju diao yong	800
-廖筱君	liao xiao jun	800
 开发容器	kai fa rong qi	800
 思维链	si wei lian	800
 批量推理	pi liang tui li	800
-拉伸手柄	la shen shou bing	800
 持续预训练	chi xu yu xun lian	800
 指令微调	zhi ling wei tiao	800
 推测解码	tui ce jie ma	800
 推理加速	tui li jia su	800
 推理预算	tui li yu suan	800
 提示词工程	ti shi ci gong cheng	800
-数字游民	shu zi you min	800
 数字游牧	shu zi you mu	800
 无服务器计算	wu fu wu qi ji suan	800
 智能体	zhi neng ti	800
 智能体工作流	zhi neng ti gong zuo liu	800
 智能体编排	zhi neng ti bian pai	800
 智能涌现	zhi neng yong xian	800
-有声视频	you sheng shi pin	800
 本地推理	ben di tui li	800
-柯昱安	ke yu an	800
-核周报	he zhou bao	800
 检索增强生成	jian suo zeng qiang sheng cheng	800
 模型上下文协议	mo xing shang xia wen xie yi	800
 模型评测	mo xing ping ce	800
@@ -56,8 +46,6 @@ sort: by_weight
 流式输出	liu shi shu chu	800
 测试时计算	ce shi shi ji suan	800
 混合检索	hun he jian suo	800
-物理直觉	wu li zhi jue	800
-王仁曼	wang ren man	800
 甲亢哥	jia kang ge	800
 知识蒸馏	zhi shi zheng liu	800
 稀疏注意力	xi shu zhu yi li	800
@@ -65,7 +53,6 @@ sort: by_weight
 端侧模型	duan ce mo xing	800
 结构化输出	jie gou hua shu chu	800
 视觉语言模型	shi jue yu yan mo xing	800
-詹子萱	zhan zi xuan	800
 语义检索	yu yi jian suo	800
 语义缓存	yu yi huan cun	800
 量化感知训练	liang hua gan zhi xun lian	800
