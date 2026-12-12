@@ -92,7 +92,7 @@ def wiki(raw):
     for row in json.loads(raw)["items"][0]["articles"]:
         word = row["article"]
         if clean(word) and not re.search(
-            r"[臺灣縣義吳夢國學會華廣東訊號謊兩張鈺體藝傳陳劉鄭黃趙龍區電視戰隊聯賽]|"
+            r"[臺灣縣義吳夢國學會華廣東訊號謊兩張鈺體藝傳陳劉鄭黃趙龍區電視戰隊聯賽榮彈團鳳屍傘]|"
             r"^\d{4}年|事件$|遇害案$|命案$|事故$|列表$|消歧[义義]$|[賽赛]季$|[总總][决決][赛賽]$", word
         ):
             yield Item(word, "general", f"中文维基热门页面 · {word}", "中文维基")

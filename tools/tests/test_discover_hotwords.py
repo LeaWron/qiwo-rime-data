@@ -25,6 +25,7 @@ class DiscoveryTests(unittest.TestCase):
                          ["Org", "Qwen4"])
         words = ["流光引擎", "Wikipedia:介绍", "Special:搜索", "首页", "2026年12月",
                  "2026年世界盃", "某某遇害案", "某某事件", "123", "一二三四五六七", "含 空格", "https://x", "2026"]
+        words.extend(["朴珍榮", "防彈少年團", "蔡天鳳碎屍案", "崔傘"])
         words.extend(["臺南縣", "臺灣", "吳克群", "信號2", "國會", "張嘉郡", "百日謊言", "夢響年代"])
         raw = {"items": [{"articles": [{"article": w} for w in words]}]}
         self.assertEqual([r.word for r in d.wiki(json.dumps(raw))], ["流光引擎"])
