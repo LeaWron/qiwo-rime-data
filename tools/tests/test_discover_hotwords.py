@@ -41,12 +41,36 @@ class DiscoveryTests(unittest.TestCase):
             row, = d.rss(raw, "少数派")
             self.assertEqual((row.word, row.reason), ("", "产品发布 流光引擎"))
 
+    def test_community_titles(self):
+        fixtures = [
+            ("B站热搜", {"data": {"trending": {"list": [{"keyword": " 电子榨菜 "}]}}}, "电子榨菜"),
+            ("今日头条", {"data": [{"Title": "新技术&amp;趋势"}]}, "新技术&趋势"),
+            ("V2EX", [{"title": "工具", "content": "<b>整活</b> https://example.org"}], "工具 整活"),
+        ]
+        for source, data, expected in fixtures:
+            row, = d.community(json.dumps(data), source)
+            self.assertEqual(row, d.Item("", "slang", expected, source))
+
+    def test_slang_and_chinese_terms_need_matching_source(self):
+        pool = [d.Item("", "tech", "今日新品", "IT之家"),
+                d.Item("", "tech", "推出流光引擎", "IT之家"),
+                d.Item("", "slang", "大家都在整活", "B站热搜")]
+        items = [{"word": "流光引擎", "category": "tech", "source": "IT之家"},
+                 {"word": "整活", "category": "Slang", "source": "B站热搜"},
+                 {"word": "整活", "category": "slang", "source": "IT之家"},
+                 {"word": "不存在", "category": "general", "source": "IT之家"}]
+        raw = json.dumps({"choices": [{"message": {"content": json.dumps(items)}}]})
+        with patch.object(d, "request", return_value=raw):
+            result = d.refine(pool, "fixture", 35, "test", single=True)
+        self.assertEqual([(r.word, r.category) for r in result], [("流光引擎", "tech"), ("整活", "slang")])
+
     def test_collect_continues_and_retries_previous_wiki_day(self):
         wiki = json.dumps({"items": [{"articles": [{"article": "流光引擎"}]}]})
-        with patch.object(d, "request", side_effect=[TimeoutError()] * 6 + [wiki]) as req:
+        with patch.object(d, "request", side_effect=[TimeoutError()] * 13 + [wiki]) as req:
             rows, stats = d.collect(dt.date(2026, 12, 11))
         self.assertEqual(rows[0].word, "流光引擎")
         self.assertIn("失败", stats["GitHub"])
+        self.assertTrue(all(c.kwargs["timeout"] == 8 for c in req.call_args_list))
         self.assertTrue(req.call_args.args[0].endswith("/2026/12/09"))
 
     def test_local_exclusions(self):
@@ -202,17 +226,18 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(payload["temperature"], 0.2)
         self.assertEqual(payload["max_tokens"], 4096)
         sent = json.loads(payload["messages"][1]["content"])
-        self.assertEqual(sent, [[r.word, "tech", "长" * 50, "GitHub"] for r in pool[:45]])
+        self.assertEqual(sent, [[r.word, "tech", "长" * 70, "GitHub"] for r in pool[:90]])
 
     def test_source_balance_and_wiki_cap(self):
-        sources = ["中文维基", "GitHub", "Hugging Face", "少数派", "阮一峰", "量子位"]
+        sources = ["中文维基", "GitHub", "Hugging Face", "少数派", "阮一峰", "量子位",
+                   "IT之家", "36氪", "爱范儿", "机核", "B站热搜", "今日头条", "V2EX"]
         pool = [d.Item(f"Kit{i}", "tech", "", source) for source in sources for i in range(30)]
         selected = d.llm_candidates(pool)
         for source in sources:
-            count = 5 if source == "中文维基" else 8
+            count = 12 if source in ("GitHub", "Hugging Face") else 6
             self.assertEqual([r.word for r in selected if r.source == source],
                              [f"Kit{i}" for i in range(count)])
-        self.assertEqual(len(d.llm_candidates(pool[:30])), 5)
+        self.assertEqual(len(d.llm_candidates(pool[:30])), 9)
 
     def test_inbox_and_report(self):
         with tempfile.TemporaryDirectory() as work:
