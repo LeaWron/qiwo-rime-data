@@ -1,14 +1,21 @@
 -- The opt-in schema patch is the only entry point. No subprocess or shell.
 local M = {}
 local root = rime_api.get_user_data_dir() .. "/"
-local transports = {}
+local transports, failed_at = {}, {}
 local function load_file(file, symbol)
     local path = root .. file
     local key = path .. ":" .. symbol
-    if not transports[key] then
-        transports[key] = package.loadlib(path, symbol)
+    if transports[key] then return transports[key] end
+    -- Retry a missing file after deployment, without probing every keystroke.
+    local now, last = os.time(), failed_at[key]
+    if last and now >= last and now - last < 2 then return end
+    local call = package.loadlib(path, symbol)
+    if call then
+        transports[key], failed_at[key] = call, nil
+    else
+        failed_at[key] = now
     end
-    return transports[key]
+    return call
 end
 
 local function load_transport(state)

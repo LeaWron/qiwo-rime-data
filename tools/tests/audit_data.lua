@@ -135,6 +135,16 @@ assert(bridge.state() ~= state and opens == 2)
 bridge.query(state,"rewrite","abc")
 bridge.query(state,"rewrite","abc")
 assert(loads == 3)
+local direct = {path="config", transport_file="qiwo_ai_transport_0123456789ab.so"}
+bridge.query(direct,"rewrite","abc")
+bridge.query(direct,"rewrite","abc")
+assert(loads == 4)
+direct.transport_file="qiwo_ai_transport_fedcba987654.so"
+bridge.query(direct,"rewrite","abc")
+assert(loads == 5)
+clock=14
+bridge.query(state,"rewrite","abc")
+assert(loads == 8)
 local reply
 package.loadlib=function() return function() if not reply then error("transport") end; return reply end end
 package.loaded.ai_fallback_bridge=nil
