@@ -174,6 +174,23 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertNotIn("secret", log.getvalue())
         self.assertEqual(d.error_label(ValueError("secret")), "ValueError")
 
+    def test_400_retries_without_thinking_extension(self):
+        item = d.Item("NewKit", "tech", "SDK", "GitHub")
+        response = json.dumps({"choices": [{"message": {"content": json.dumps([vars(item)])}}]})
+        for single in (True, False):
+            with patch.object(d, "request", side_effect=[self.http_error(400), response]) as req:
+                self.assertEqual(d.refine([item], "fixture", 25, "test", single), [item])
+                first, second = [json.loads(c.args[1]) for c in req.call_args_list]
+                self.assertIs(first.pop("enable_thinking"), False)
+                self.assertEqual(second, first)
+
+    def test_repeated_400_stops_after_one_fallback(self):
+        errors = [self.http_error(400), self.http_error(400)]
+        with patch.object(d, "request", side_effect=errors) as req:
+            with self.assertRaises(HTTPError):
+                d.refine([], "fixture", 25, "test", single=True)
+            self.assertEqual(req.call_count, 2)
+
     def test_llm_context_limits(self):
         pool = [d.Item(f"Kit{i}", "tech", "长" * 200, "GitHub") for i in range(110)]
         response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
@@ -181,6 +198,7 @@ class DiscoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no valid items"):
                 d.refine(pool, "fixture", 25, "test", single=True)
         payload = json.loads(req.call_args.args[1])
+        self.assertIs(payload["enable_thinking"], False)
         self.assertEqual(payload["temperature"], 0.2)
         self.assertEqual(payload["max_tokens"], 4096)
         sent = json.loads(payload["messages"][1]["content"])
