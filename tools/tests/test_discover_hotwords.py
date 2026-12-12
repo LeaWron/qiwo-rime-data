@@ -274,6 +274,20 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(len(d.choose(pool, set(), 35)[0]), 13)
         self.assertEqual(d.choose(pool, set(), 0)[0], [])
 
+    def test_inbox_date_groups(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "inbox"
+            rows = [d.Item(w, "tech", "", "GitHub") for w in ("One", "Two", "Three")]
+            day = dt.date(2026, 12, 30)
+            d.append_words(path, rows[:1], day)
+            self.assertEqual(path.read_text(), "# === 2026-12-30 ===\nOne\t# added:2026-12\n")
+            d.append_words(path, rows[1:2], day)
+            d.append_words(path, rows[2:], day + dt.timedelta(days=1))
+            d.append_words(path, [], dt.date(2027, 1, 1))
+            self.assertEqual(path.read_text(), (
+                "# === 2026-12-30 ===\nOne\t# added:2026-12\nTwo\t# added:2026-12\n"
+                "\n# === 2026-12-31 ===\nThree\t# added:2026-12\n"))
+
     def test_inbox_and_report(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
@@ -285,7 +299,7 @@ class DiscoveryTests(unittest.TestCase):
             path = root / "inbox"
             path.write_text("# comment")
             d.append_words(path, rows, dt.date(2026, 12, 11))
-            self.assertTrue(path.read_text().startswith("# comment\n流光\t# added:2026-12\n"))
+            self.assertTrue(path.read_text().startswith("# comment\n\n# === 2026-12-11 ===\n流光\t# added:2026-12\n"))
             d.report(root / "report", rows, "结构化规则降级模式", {"GitHub": "取得 4 条"}, pron)
             body = (root / "report").read_text()
             for part in ("liu guang", "ailiuguang", "英文（原拼写）", "无法注音", "取得 4 条",

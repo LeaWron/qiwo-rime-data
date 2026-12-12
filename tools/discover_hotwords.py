@@ -407,13 +407,20 @@ def choose(rows, known, limit):
 def append_words(path, rows, today):
     if not rows:
         return
-    with path.open("ab+") as stream:
-        if stream.tell():
-            stream.seek(-1, 2)
-            if stream.read() != b"\n":
-                stream.write(b"\n")
+    header = f"# === {today.isoformat()} ==="
+    with path.open("a+", encoding="utf-8") as stream:
+        stream.seek(0)
+        text = stream.read()
+        last = next((line for line in reversed(text.splitlines())
+                     if re.fullmatch(r"# === \d{4}-\d{2}-\d{2} ===", line)), None)
+        if text and not text.endswith("\n"):
+            stream.write("\n")
+        if last != header:
+            if text and not text.endswith("\n\n"):
+                stream.write("\n")
+            stream.write(header + "\n")
         for row in rows:
-            stream.write(f"{row.word}\t# added:{today:%Y-%m}\n".encode())
+            stream.write(f"{row.word}\t# added:{today:%Y-%m}\n")
 
 
 def report(path, rows, mode, stats, pron):
@@ -441,12 +448,13 @@ def main():
     args = parser.parse_args()
     if args.max_items < 0:
         parser.error("--max-items must be nonnegative")
-    today = dt.datetime.now(dt.timezone.utc).date()
-    rows, stats = collect(today)
+    now = dt.datetime.now(dt.timezone.utc)
+    rows, stats = collect(now.date())
     rows, mode = choose(rows, existing(ROOT), args.max_items)
     if args.report:
         report(args.report, rows, mode, stats, Pronouncer(ROOT))
     if not args.dry_run:
+        today = now.astimezone(dt.timezone(dt.timedelta(hours=8))).date()
         append_words(ROOT / "hotwords/hotwords_inbox.txt", rows, today)
     print(f"{mode}，推荐 {len(rows)} 条")
 
