@@ -61,7 +61,7 @@ class DiscoveryTests(unittest.TestCase):
                  {"word": "不存在", "category": "general", "source": "IT之家"}]
         raw = json.dumps({"choices": [{"message": {"content": json.dumps(items)}}]})
         with patch.object(d, "request", return_value=raw):
-            result = d.refine(pool, "fixture", 35, "test", single=True)
+            result = d.refine(pool, "fixture", 35, "test", single=True, english=False)
         self.assertEqual([(r.word, r.category) for r in result], [("流光引擎", "tech"), ("整活", "slang")])
 
     def test_collect_continues_and_retries_previous_wiki_day(self):
@@ -94,15 +94,15 @@ class DiscoveryTests(unittest.TestCase):
             return json.dumps({"choices": [{"message": {"content": content}}]})
         with patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "fixture"}, clear=True):
             with patch.object(d, "request", return_value=envelope(json.dumps(items))) as req:
-                rows, mode = d.choose(pool, {"已有"}, 25)
+                rows, mode = d.choose(pool[:1], {"已有"}, 25)
                 self.assertEqual(req.call_args.args[0], "https://api.openai.com/v1/chat/completions")
                 self.assertEqual([r.word for r in rows], ["流光引擎"])
                 self.assertIn("LLM", mode)
             for response in [envelope("{}"), envelope('[{"word":7}]'), envelope("bad"), OSError()]:
-                with patch.object(d, "request", side_effect=[response]):
+                with patch.object(d, "request", side_effect=[response, response]):
                     rows, mode = d.choose(pool, set(), 25)
                     self.assertEqual([r.word for r in rows], ["NewKit"])
-                    self.assertEqual(mode, "结构化规则降级模式")
+                    self.assertEqual(mode.count("结构化规则降级模式"), 2)
 
     @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "fixture"}, clear=True)
     def test_retry_and_fenced_array(self):
@@ -112,7 +112,7 @@ class DiscoveryTests(unittest.TestCase):
         for error in (TimeoutError(), URLError(TimeoutError()), self.http_error(429)):
             with self.subTest(error=error), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=[error, response]) as req:
-                self.assertEqual(d.choose([item], set(), 25), ([item], "LLM 提纯模式（第 1 个候选模型命中）"))
+                self.assertEqual(d.choose([item], set(), 25), ([item], "中文路：未调用（0 条） · 英文路：LLM 第 1 顺位命中（1 条）"))
                 sleep.assert_called_once_with(5)
                 self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [90, 90])
 
@@ -124,7 +124,7 @@ class DiscoveryTests(unittest.TestCase):
             with self.subTest(code=code), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=error) as req, \
                     patch("sys.stderr", new_callable=io.StringIO) as log:
-                self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+                self.assertEqual(d.choose([item], set(), 25), ([item], "中文路：未调用（0 条） · 英文路：结构化规则降级模式（1 条）"))
                 self.assertEqual(req.call_count, len(waits) + 1)
                 self.assertEqual(sleep.call_args_list, [call(n) for n in waits])
                 self.assertIn(f"HTTP {code}" if code else "TimeoutError", log.getvalue())
@@ -144,7 +144,7 @@ class DiscoveryTests(unittest.TestCase):
             with patch.object(d.time, "sleep") as sleep, patch("sys.stderr", new_callable=io.StringIO) as log, \
                     patch.object(d, "request", side_effect=[failure, response]) as req:
                 rows, mode = d.choose([item], set(), 25)
-                self.assertEqual((rows, mode), ([item], "LLM 提纯模式（第 2 个候选模型命中）"))
+                self.assertEqual((rows, mode), ([item], "中文路：未调用（0 条） · 英文路：LLM 第 2 顺位命中（1 条）"))
                 self.assertEqual([json.loads(c.args[1])["model"] for c in req.call_args_list],
                                  ["private-a", "private-b"])
                 self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [60, 60])
@@ -159,7 +159,7 @@ class DiscoveryTests(unittest.TestCase):
         failures = [TimeoutError(), self.http_error(429, "fixture")]
         with patch.object(d.time, "sleep") as sleep, patch("sys.stderr", new_callable=io.StringIO) as log, \
                 patch.object(d, "request", side_effect=failures) as req:
-            self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+            self.assertEqual(d.choose([item], set(), 25), ([item], "中文路：未调用（0 条） · 英文路：结构化规则降级模式（1 条）"))
             self.assertEqual(req.call_count, 2)
             sleep.assert_not_called()
             self.assertIn("#1: TimeoutError", log.getvalue())
@@ -167,9 +167,9 @@ class DiscoveryTests(unittest.TestCase):
             self.assertNotIn("private-url", log.getvalue())
 
     def test_reasoning_and_tolerant_rows(self):
-        pool = [d.Item("NewKit", "tech", "", "GitHub"), d.Item("", "ai", "流光引擎", "量子位")]
+        pool = [d.Item("AI眼镜", "tech", "", "中文维基"), d.Item("", "ai", "流光引擎", "量子位")]
         rows = [None, {"word": 5}, {"word": "虚构词", "source": "量子位"},
-                {"word": " NewKit ", "category": " AI ", "extra": True, "source": "wrong"},
+                {"word": " AI眼镜 ", "category": " AI ", "extra": True, "source": "wrong"},
                 {"word": "流光引擎", "category": "other", "reason": " ", "source": "量子位"}]
         for prefix, value in [("<think>\n[1]\n</think>", rows),
                               ("<think>example [1]\n", {"items": rows}),
@@ -177,8 +177,8 @@ class DiscoveryTests(unittest.TestCase):
             content = prefix + json.dumps(value) + "\n结束"
             raw = json.dumps({"choices": [{"message": {"content": content}}]})
             with patch.object(d, "request", return_value=raw):
-                self.assertEqual(d.refine(pool, "fixture", 25, "test", single=True), [
-                    d.Item("NewKit", "ai", "NewKit", "GitHub"),
+                self.assertEqual(d.refine(pool, "fixture", 25, "test", single=True, english=False), [
+                    d.Item("AI眼镜", "ai", "AI眼镜", "中文维基"),
                     d.Item("流光引擎", "ai", "流光引擎", "量子位")])
 
     @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "secret"}, clear=True)
@@ -193,7 +193,7 @@ class DiscoveryTests(unittest.TestCase):
             raw = json.dumps({"choices": [{"message": {"content": content, "reasoning_content": "secret"},
                                            "finish_reason": finish}]})
             with patch.object(d, "request", return_value=raw), patch("sys.stderr", new_callable=io.StringIO) as log:
-                self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+                self.assertEqual(d.choose([item], set(), 25), ([item], "中文路：未调用（0 条） · 英文路：结构化规则降级模式（1 条）"))
                 self.assertIn(label, log.getvalue())
                 self.assertNotIn("secret", log.getvalue())
         self.assertEqual(d.error_label(ValueError("secret")), "ValueError")
@@ -203,7 +203,7 @@ class DiscoveryTests(unittest.TestCase):
         response = json.dumps({"choices": [{"message": {"content": json.dumps([vars(item)])}}]})
         for single in (True, False):
             with patch.object(d, "request", side_effect=[self.http_error(400), response]) as req:
-                self.assertEqual(d.refine([item], "fixture", 25, "test", single), [item])
+                self.assertEqual(d.refine([item], "fixture", 25, "test", single, english=True), [item])
                 first, second = [json.loads(c.args[1]) for c in req.call_args_list]
                 self.assertIs(first.pop("enable_thinking"), False)
                 self.assertEqual(second, first)
@@ -212,7 +212,7 @@ class DiscoveryTests(unittest.TestCase):
         errors = [self.http_error(400), self.http_error(400)]
         with patch.object(d, "request", side_effect=errors) as req:
             with self.assertRaises(HTTPError):
-                d.refine([], "fixture", 25, "test", single=True)
+                d.refine([], "fixture", 25, "test", single=True, english=True)
             self.assertEqual(req.call_count, 2)
 
     def test_llm_context_limits(self):
@@ -220,24 +220,59 @@ class DiscoveryTests(unittest.TestCase):
         response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
         with patch.object(d, "request", return_value=response) as req:
             with self.assertRaisesRegex(ValueError, "no valid items"):
-                d.refine(pool, "fixture", 25, "test", single=True)
+                d.refine(pool, "fixture", 25, "test", single=True, english=True)
         payload = json.loads(req.call_args.args[1])
         self.assertIs(payload["enable_thinking"], False)
         self.assertEqual(payload["temperature"], 0.2)
         self.assertEqual(payload["max_tokens"], 4096)
         sent = json.loads(payload["messages"][1]["content"])
-        self.assertEqual(sent, [[r.word, "tech", "长" * 70, "GitHub"] for r in pool[:90]])
+        self.assertEqual(sent, [[r.word, "tech", "长" * 70, "GitHub"] for r in pool[:40]])
 
     def test_source_balance_and_wiki_cap(self):
         sources = ["中文维基", "GitHub", "Hugging Face", "少数派", "阮一峰", "量子位",
                    "IT之家", "36氪", "爱范儿", "机核", "B站热搜", "今日头条", "V2EX"]
         pool = [d.Item(f"Kit{i}", "tech", "", source) for source in sources for i in range(30)]
-        selected = d.llm_candidates(pool)
-        for source in sources:
-            count = 12 if source in ("GitHub", "Hugging Face") else 6
-            self.assertEqual([r.word for r in selected if r.source == source],
-                             [f"Kit{i}" for i in range(count)])
-        self.assertEqual(len(d.llm_candidates(pool[:30])), 9)
+        for english, limit, allowed in [(True, 40, d.ENGLISH_SOURCES), (False, 75, d.CHINESE_SOURCES)]:
+            selected = d.llm_candidates(pool, english)
+            self.assertEqual(len(selected), limit)
+            self.assertEqual({r.source for r in selected}, set(allowed))
+            for source in allowed:
+                words = [r.word for r in selected if r.source == source]
+                self.assertEqual(words, [f"Kit{i}" for i in range(len(words))])
+        self.assertEqual(len(d.llm_candidates(pool[:30], False)), 9)
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "test"}, clear=True)
+    def test_dual_lane_prompts_and_dedup(self):
+        pool = [d.Item("", "tech", "AI眼镜和NewKit", "IT之家"),
+                d.Item("NewKit", "tech", "SDK", "GitHub")]
+        def response(words):
+            return json.dumps({"choices": [{"message": {"content": json.dumps(words)}}]})
+        cn = [{"word": w, "source": "IT之家"} for w in ("AI眼镜", "AI眼镜", "NewKit")]
+        en = [{"word": w, "source": "GitHub"} for w in ("NewKit", "newkit")]
+        with patch.object(d, "request", side_effect=[response(cn), response(en)]) as req:
+            rows, mode = d.choose(pool, set(), 35)
+        self.assertEqual([r.word for r in rows], ["AI眼镜", "NewKit"])
+        self.assertEqual(mode, "中文路：LLM 第 1 顺位命中（1 条） · 英文路：LLM 第 1 顺位命中（1 条）")
+        for c, source, quota in zip(req.call_args_list, ("IT之家", "GitHub"), ("22", "13"), strict=True):
+            messages = json.loads(c.args[1])["messages"]
+            self.assertIn(quota, messages[0]["content"])
+            self.assertEqual([r[3] for r in json.loads(messages[1]["content"])], [source])
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "test", "HOTWORDS_LLM_MODEL": "a,b"}, clear=True)
+    def test_independent_lane_fallback(self):
+        cn = d.Item("新词", "general", "标题", "中文维基")
+        en = d.Item("NewKit", "tech", "SDK", "GitHub")
+        response = json.dumps({"choices": [{"message": {"content": json.dumps([vars(en)])}}]})
+        with patch.object(d, "request", side_effect=[TimeoutError(), TimeoutError(), response]):
+            rows, mode = d.choose([cn, en], set(), 35)
+        self.assertEqual(rows, [cn, en])
+        self.assertEqual(mode, "中文路：结构化规则降级模式（1 条） · 英文路：LLM 第 1 顺位命中（1 条）")
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_no_quota_borrowing(self):
+        pool = [d.Item(f"Kit{i}", "tech", "SDK", "GitHub") for i in range(30)]
+        self.assertEqual(len(d.choose(pool, set(), 35)[0]), 13)
+        self.assertEqual(d.choose(pool, set(), 0)[0], [])
 
     def test_inbox_and_report(self):
         with tempfile.TemporaryDirectory() as work:
