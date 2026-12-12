@@ -144,3 +144,35 @@ Claude模型	# added:2026-12
 Codex终端	# added:2026-12
 DeepSeek模型	# added:2026-12
 TypeScript类型	# added:2026-12
+
+# === 2026-12-13 ===
+四六级翻译	# added:2026-12
+核周报	# added:2026-12
+有声视频	# added:2026-12
+兰香如故	# added:2026-12
+史前巨兽	# added:2026-12
+数字游民	# added:2026-12
+物理直觉	# added:2026-12
+嫁金钗	# added:2026-12
+端侧智能	# added:2026-12
+廖筱君	# added:2026-12
+甲亢哥	# added:2026-12
+拉伸手柄	# added:2026-12
+智能涌现	# added:2026-12
+柯昱安	# added:2026-12
+数字游牧	# added:2026-12
+詹子萱	# added:2026-12
+王仁曼	# added:2026-12
+Qwen4	# added:2026-12
+unsloth	# added:2026-12
+CohereLabs	# added:2026-12
+MiniMaxAI	# added:2026-12
+Nanbeige	# added:2026-12
+mcpfs	# added:2026-12
+simbox	# added:2026-12
+Lyra	# added:2026-12
+Ergo	# added:2026-12
+tela	# added:2026-12
+zword	# added:2026-12
+sculta	# added:2026-12
+pixelcore	# added:2026-12

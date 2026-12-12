@@ -620,6 +620,7 @@ Codium	codium	40
 CodiumAI	codiumai	40
 coffee	coffee	40
 coffin	coffin	40
+CohereLabs	coherelabs	800
 cohort	cohort	40
 Coinbase	coinbase	40
 collar	collar	40
@@ -980,6 +981,7 @@ EPUB	epub	40
 equals	equals	40
 equine	equine	40
 equity	equity	40
+Ergo	ergo	800
 Erlang	erlang	40
 erotic	erotic	40
 erotik	erotik	40
@@ -1827,6 +1829,7 @@ lucent	lucent	40
 lumber	lumber	40
 LunarVim	lunarvim	40
 luxury	luxury	40
+Lyra	lyra	800
 lyrics	lyrics	40
 LyricsX	lyricsx	40
 MacAppDeals	macappdeals	40
@@ -1905,6 +1908,7 @@ mayhem	mayhem	40
 McAfee	mcafee	40
 McCafe	mccafe	40
 MCP	mcp	800
+mcpfs	mcpfs	800
 meadow	meadow	40
 medals	medals	40
 median	median	40
@@ -1953,6 +1957,7 @@ Minecraft	minecraft	40
 miners	miners	40
 mingle	mingle	40
 Minikube	minikube	40
+MiniMaxAI	minimaxai	800
 mining	mining	40
 minion	minion	40
 Minions	minions	40
@@ -2042,6 +2047,7 @@ NameCheap	namecheap	40
 namely	namely	40
 NameSilo	namesilo	40
 naming	naming	40
+Nanbeige	nanbeige	800
 napkin	napkin	40
 narrow	narrow	40
 NASA	nasa	40
@@ -2307,6 +2313,7 @@ Pisces	pisces	40
 pissed	pissed	40
 pistol	pistol	40
 piston	piston	40
+pixelcore	pixelcore	800
 Pixelmator	pixelmator	40
 pixels	pixels	40
 pixiv	pixiv	40
@@ -2738,6 +2745,7 @@ screws	screws	40
 script	script	40
 Scrivener	scrivener	40
 scroll	scroll	40
+sculta	sculta	800
 SDDM	sddm	40
 SDK	sdk	800
 sealed	sealed	40
@@ -2844,6 +2852,7 @@ signup	signup	40
 silent	silent	40
 silica	silica	40
 silver	silver	40
+simbox	simbox	800
 simple	simple	40
 Simplenote	simplenote	40
 simply	simply	40
@@ -2893,32 +2902,20 @@ snakes	snakes	40
 snatch	snatch	40
 sneeze	sneeze	40
 sniper	sniper	40
-soaring	soaring	40
-sober	sober	40
 soccer	soccer	40
 social	social	40
-society	society	40
-socio	socio	40
 socket	socket	40
-sockets	sockets	40
 SOCKS	socks	40
 sodium	sodium	40
-sofas	sofas	40
 softly	softly	40
 SogouSpider	sogouspider	40
-soils	soils	40
 Solana	solana	40
-solar	solar	40
-solaris	solaris	40
 solder	solder	40
-soldier	soldier	40
 soleil	soleil	40
 solely	solely	40
 solemn	solemn	40
-solid	solid	40
 Solidity	solidity	40
 solids	solids	40
-soluble	soluble	40
 solve	solve	40
 solved	solved	40
 solvent	solvent	40
@@ -3440,6 +3437,7 @@ tedious	tedious	40
 teenage	teenage	40
 teens	teens	40
 teeth	teeth	40
+tela	tela	800
 telecom	telecom	40
 telex	telex	40
 teller	teller	40
@@ -3932,6 +3930,7 @@ unread	unread	40
 unreal	unreal	40
 unsafe	unsafe	40
 unseen	unseen	40
+unsloth	unsloth	800
 unsure	unsure	40
 untie	untie	40
 until	until	40
@@ -4504,3 +4503,4 @@ zombie	zombie	40
 zones	zones	40
 zoning	zoning	40
 zoology	zoology	40
+zword	zword	800

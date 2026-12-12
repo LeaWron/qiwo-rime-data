@@ -15,10 +15,12 @@ ChatGLM	ChatGLM	800
 ChatGPT	ChatGPT	800
 Claude	Claude	800
 Codex	Codex	800
+CohereLabs	CohereLabs	800
 Copilot	Copilot	800
 Cursor	Cursor	800
 DeepSeek	DeepSeek	800
 Docker	Docker	800
+Ergo	Ergo	800
 FastAPI	FastAPI	800
 GGUF	GGUF	800
 GPU	GPU	800
@@ -34,7 +36,10 @@ Kubernetes	Kubernetes	800
 LLM	LLM	800
 LangGraph	LangGraph	800
 LoRA	LoRA	800
+Lyra	Lyra	800
 MCP	MCP	800
+MiniMaxAI	MiniMaxAI	800
+Nanbeige	Nanbeige	800
 NextJS	NextJS	800
 NodeJS	NodeJS	800
 Ollama	Ollama	800
@@ -45,6 +50,7 @@ PostgreSQL	PostgreSQL	800
 PyTorch	PyTorch	800
 Python	Python	800
 Qwen	Qwen	800
+Qwen4	Qwen4	800
 RAG	RAG	800
 RGB	RGB	800
 React	React	800
@@ -62,7 +68,14 @@ URL	URL	800
 WebAssembly	WebAssembly	800
 XML	XML	800
 YAML	YAML	800
+mcpfs	mcpfs	800
 npm	npm	800
 pip	pip	800
+pixelcore	pixelcore	800
+sculta	sculta	800
+simbox	simbox	800
+tela	tela	800
+unsloth	unsloth	800
 useState	useState	800
 vLLM	vLLM	800
+zword	zword	800
