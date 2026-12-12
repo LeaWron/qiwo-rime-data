@@ -81,14 +81,14 @@ class DiscoveryTests(unittest.TestCase):
         for error in (TimeoutError(), URLError(TimeoutError()), HTTPError("", 429, "", {}, None)):
             with self.subTest(error=error), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=[error, response]) as req:
-                self.assertEqual(d.choose([item], set(), 25), ([item], "LLM 提纯模式"))
+                self.assertEqual(d.choose([item], set(), 25), ([item], "LLM 提纯模式（第 1 个候选模型命中）"))
                 sleep.assert_called_once_with(5)
-                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [120, 120])
+                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [90, 90])
 
     @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "private-key"}, clear=True)
     def test_retry_exhaustion_and_redaction(self):
         item = d.Item("NewKit", "tech", "SDK", "GitHub")
-        for code, waits in [(503, [5, 10]), (401, []), (None, [5, 10])]:
+        for code, waits in [(503, [5]), (401, []), (None, [5])]:
             error = HTTPError("", code, "private-key", {}, None) if code else TimeoutError("private-key")
             with self.subTest(code=code), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=error) as req, \
@@ -99,11 +99,47 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertIn(f"HTTP {code}" if code else "TimeoutError", log.getvalue())
                 self.assertNotIn("private-key", log.getvalue())
 
+    def test_model_pool_empty_and_single(self):
+        for value, expected in [(" ,\r\n ", "gpt-4o-mini"), (" , model-a , ", "model-a")]:
+            with patch.dict(os.environ, {"HOTWORDS_LLM_MODEL": value}):
+                self.assertEqual(d.model_pool(), [expected])
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "secret-key",
+                             "HOTWORDS_LLM_MODEL": " private-a, , private-b\r\nprivate-c "}, clear=True)
+    def test_model_pool_switches_and_stops(self):
+        item = d.Item("NewKit", "tech", "SDK", "GitHub")
+        response = json.dumps({"choices": [{"message": {"content": json.dumps([vars(item)])}}]})
+        for failure in (TimeoutError("secret-key"), b"bad JSON"):
+            with patch.object(d.time, "sleep") as sleep, patch("sys.stderr", new_callable=io.StringIO) as log, \
+                    patch.object(d, "request", side_effect=[failure, response]) as req:
+                rows, mode = d.choose([item], set(), 25)
+                self.assertEqual((rows, mode), ([item], "LLM 提纯模式（第 2 个候选模型命中）"))
+                self.assertEqual([json.loads(c.args[1])["model"] for c in req.call_args_list],
+                                 ["private-a", "private-b"])
+                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [45, 45])
+                sleep.assert_not_called()
+                self.assertNotIn("private-", log.getvalue())
+                self.assertNotIn("secret-key", log.getvalue())
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "fixture",
+                             "HOTWORDS_LLM_MODEL": "first\nsecond"}, clear=True)
+    def test_model_pool_exhausted(self):
+        item = d.Item("NewKit", "tech", "SDK", "GitHub")
+        failures = [TimeoutError(), HTTPError("private-url", 429, "fixture", {}, None)]
+        with patch.object(d.time, "sleep") as sleep, patch("sys.stderr", new_callable=io.StringIO) as log, \
+                patch.object(d, "request", side_effect=failures) as req:
+            self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+            self.assertEqual(req.call_count, 2)
+            sleep.assert_not_called()
+            self.assertIn("#1: TimeoutError", log.getvalue())
+            self.assertIn("#2: HTTPError (HTTP 429)", log.getvalue())
+            self.assertNotIn("private-url", log.getvalue())
+
     def test_llm_context_limits(self):
         pool = [d.Item(f"Kit{i}", "tech", "长" * 200, "GitHub") for i in range(110)]
         response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
         with patch.object(d, "request", return_value=response) as req:
-            d.refine(pool, "fixture", 25)
+            d.refine(pool, "fixture", 25, "test", single=True)
         sent = json.loads(json.loads(req.call_args.args[1])["messages"][1]["content"])
         self.assertEqual([r["word"] for r in sent], [r.word for r in pool[:100]])
         self.assertTrue(all(len(r["reason"]) == 80 for r in sent))

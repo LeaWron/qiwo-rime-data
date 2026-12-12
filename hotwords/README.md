@@ -36,6 +36,12 @@ CI 每周一 UTC 03:17 或手动运行，仅更新 `automation/hotwords-update` 
 
 每周审核 PR 会先从近 14 天的 GitHub 高星项目、Hugging Face Trending、三个中文科技 RSS 和中文维基近期热门页面取材。配置 Secret `HOTWORDS_LLM_API_KEY` 可启用 OpenAI 兼容接口提纯。可选 Variables `HOTWORDS_LLM_BASE_URL`、`HOTWORDS_LLM_MODEL` 也支持同名 Secrets，变量优先，默认值分别为 `https://api.openai.com/v1` 和 `gpt-4o-mini`。缺少密钥或接口失败时，仅推荐结构化源的名称和条目。
 
+`HOTWORDS_LLM_MODEL` 可填单个模型，也可用逗号或换行按优先级列出同一接口下的多个模型，例如 `model-a,model-b,model-c`。忽略首尾空白和空项，全部为空时使用默认模型。
+
+- 单模型每次请求超时 90 秒。遇到超时、HTTP 429 或 5xx 时，等待 5 秒后重试一次。
+- 多模型每个请求超时 45 秒，失败或返回格式无效时直接尝试下一顺位。首个通过校验的结果即被采用，全部失败时回退到结构化规则。
+- 审核报告只显示命中顺位，失败日志记录顺位和错误类型或 HTTP 状态码，不输出模型名、接口地址或密钥。
+
 本地预览用 `python3 tools/discover_hotwords.py --dry-run --report /tmp/hotwords.md`，默认最多 25 条。审核 PR 中的来源和注音，保留的行随 PR 合并。删除候选后重跑构建；永久拒绝的词移入 `rejected.txt`，每行一词，英文忽略大小写。
 
 合并到 main 后，热词数据变化会触发构建、校验和打包，也可手动运行 Publish reviewed hotwords。每次保存压缩包和 SHA256SUMS 到 Actions artifact；配置对 LeaWron/qiwo-releases 拥有 Contents 写权限的 Secret `QIWO_RELEASES_TOKEN` 后，还会发布正式 Release。标签按 UTC 日期生成，同日追加数字序号。
