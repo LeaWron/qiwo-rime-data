@@ -16,6 +16,11 @@ from test_hotwords import fixture_dict
 
 
 class DiscoveryTests(unittest.TestCase):
+    def http_error(self, code, message=""):
+        error = HTTPError("private-url", code, message, {}, io.BytesIO())
+        self.addCleanup(error.close)
+        return error
+
     def test_structured_sources(self):
         repos = {"items": [{"name": "NewKit", "description": "SDK"}]}
         self.assertEqual(next(d.github(json.dumps(repos))).word, "NewKit")
@@ -80,7 +85,7 @@ class DiscoveryTests(unittest.TestCase):
         item = d.Item("NewKit", "tech", "SDK", "GitHub")
         content = "推荐如下：\n```json\n" + json.dumps([vars(item)]) + "\n```\n以上。"
         response = json.dumps({"choices": [{"message": {"content": content}}]})
-        for error in (TimeoutError(), URLError(TimeoutError()), HTTPError("", 429, "", {}, None)):
+        for error in (TimeoutError(), URLError(TimeoutError()), self.http_error(429)):
             with self.subTest(error=error), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=[error, response]) as req:
                 self.assertEqual(d.choose([item], set(), 25), ([item], "LLM 提纯模式（第 1 个候选模型命中）"))
@@ -91,7 +96,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_retry_exhaustion_and_redaction(self):
         item = d.Item("NewKit", "tech", "SDK", "GitHub")
         for code, waits in [(503, [5]), (401, []), (None, [5])]:
-            error = HTTPError("", code, "private-key", {}, None) if code else TimeoutError("private-key")
+            error = self.http_error(code, "private-key") if code else TimeoutError("private-key")
             with self.subTest(code=code), patch.object(d.time, "sleep") as sleep, \
                     patch.object(d, "request", side_effect=error) as req, \
                     patch("sys.stderr", new_callable=io.StringIO) as log:
@@ -127,7 +132,7 @@ class DiscoveryTests(unittest.TestCase):
                              "HOTWORDS_LLM_MODEL": "first\nsecond"}, clear=True)
     def test_model_pool_exhausted(self):
         item = d.Item("NewKit", "tech", "SDK", "GitHub")
-        failures = [TimeoutError(), HTTPError("private-url", 429, "fixture", {}, None)]
+        failures = [TimeoutError(), self.http_error(429, "fixture")]
         with patch.object(d.time, "sleep") as sleep, patch("sys.stderr", new_callable=io.StringIO) as log, \
                 patch.object(d, "request", side_effect=failures) as req:
             self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
@@ -137,14 +142,47 @@ class DiscoveryTests(unittest.TestCase):
             self.assertIn("#2: HTTPError (HTTP 429)", log.getvalue())
             self.assertNotIn("private-url", log.getvalue())
 
+    def test_reasoning_and_tolerant_rows(self):
+        pool = [d.Item("NewKit", "tech", "", "GitHub"), d.Item("", "ai", "流光引擎", "量子位")]
+        rows = [None, {"word": 5}, {"word": "虚构词", "source": "量子位"},
+                {"word": " NewKit ", "category": " AI ", "extra": True, "source": "wrong"},
+                {"word": "流光引擎", "category": "other", "reason": " ", "source": "量子位"}]
+        for prefix, value in [("<think>\n[1]\n</think>", rows),
+                              ("<think>example [1]\n", {"items": rows}),
+                              ("结果：", {"hotwords": rows, "count": 5})]:
+            content = prefix + json.dumps(value) + "\n结束"
+            raw = json.dumps({"choices": [{"message": {"content": content}}]})
+            with patch.object(d, "request", return_value=raw):
+                self.assertEqual(d.refine(pool, "fixture", 25, "test", single=True), [
+                    d.Item("NewKit", "ai", "NewKit", "GitHub"),
+                    d.Item("流光引擎", "ai", "流光引擎", "量子位")])
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "secret"}, clear=True)
+    def test_safe_response_errors(self):
+        item = d.Item("Kit", "tech", "", "GitHub")
+        for content, finish, label in [
+                (None, "length", "empty content (finish_reason=length)"),
+                (" ", "secret", "empty content (finish_reason=unknown)"),
+                ('{"items":[],"other":[]}', "stop", "expected array"),
+                ("[secret", "stop", "JSONDecodeError: invalid JSON"),
+                ("[]", "stop", "no valid items")]:
+            raw = json.dumps({"choices": [{"message": {"content": content, "reasoning_content": "secret"},
+                                           "finish_reason": finish}]})
+            with patch.object(d, "request", return_value=raw), patch("sys.stderr", new_callable=io.StringIO) as log:
+                self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+                self.assertIn(label, log.getvalue())
+                self.assertNotIn("secret", log.getvalue())
+        self.assertEqual(d.error_label(ValueError("secret")), "ValueError")
+
     def test_llm_context_limits(self):
         pool = [d.Item(f"Kit{i}", "tech", "长" * 200, "GitHub") for i in range(110)]
         response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
         with patch.object(d, "request", return_value=response) as req:
-            d.refine(pool, "fixture", 25, "test", single=True)
+            with self.assertRaisesRegex(ValueError, "no valid items"):
+                d.refine(pool, "fixture", 25, "test", single=True)
         payload = json.loads(req.call_args.args[1])
         self.assertEqual(payload["temperature"], 0.2)
-        self.assertEqual(payload["max_tokens"], 1600)
+        self.assertEqual(payload["max_tokens"], 4096)
         sent = json.loads(payload["messages"][1]["content"])
         self.assertEqual(sent, [[r.word, "tech", "长" * 50, "GitHub"] for r in pool[:45]])
 
