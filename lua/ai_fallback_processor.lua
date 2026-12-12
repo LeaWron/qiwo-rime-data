@@ -3,7 +3,7 @@ local bridge = require("ai_fallback_bridge")
 local M = {}
 function M.init(env)
     env.delimiter = delimiter(env)
-    env.hotkey = KeyEvent(env.engine.schema.config:get_string("ai_fallback/hotkey") or "Control+Shift+G"):repr()
+    env.hotkey = KeyEvent(env.engine.schema.config:get_string("ai_fallback/hotkey") or "Control+Shift+G"):repr():lower()
     env.observer = env.engine.context.update_notifier:connect(function(ctx)
         local code = ctx:get_property("qiwo_ai_input")
         if code ~= "" and ctx.input ~= code then ctx:set_property("qiwo_ai_input", "") end
@@ -12,7 +12,7 @@ end
 function M.fini(env) env.observer:disconnect() end
 function M.func(key, env)
     local ctx = env.engine.context
-    if key:repr() ~= env.hotkey then
+    if key:repr():lower() ~= env.hotkey then
         return 2
     end
     local code = ctx.input

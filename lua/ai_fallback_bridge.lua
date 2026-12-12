@@ -1,56 +1,27 @@
 -- The opt-in schema patch is the only entry point. No subprocess or shell.
 local M = {}
 local root = rime_api.get_user_data_dir() .. "/"
-local transport
-local function load_transport()
-    if transport ~= nil then return transport end
+local transports = {}
+local function load_file(file, symbol)
+    local path = root .. file
+    local key = path .. ":" .. symbol
+    if not transports[key] then
+        transports[key] = package.loadlib(path, symbol)
+    end
+    return transports[key]
+end
+
+local function load_transport(state)
+    local symbol = state.path and "qiwo_ai_direct" or "qiwo_loopback"
+    if state.transport_file then return load_file(state.transport_file, symbol) end
     for _, ext in ipairs({"dylib", "dll", "so"}) do
-        local call = package.loadlib(root .. "qiwo_ai_transport." .. ext, "qiwo_loopback")
-        if call then transport = call; return call end
+        local call = load_file("qiwo_ai_transport." .. ext, symbol)
+        if call then return call end
     end
-    transport = false
 end
 
-local function read_state()
-    local f = io.open(root .. "qiwo_ai_bridge.json", "rb")
-    if not f then return end
-    local data = f:read(2049)
-    f:close()
-    if not data or #data > 2048 or not data:match('"enabled"%s*:%s*true') then return end
-    local function integer(key)
-        return tonumber(data:match('"' .. key .. '"%s*:%s*(%d+)'))
-    end
-    local port = integer("port")
-    local token = data:match('"token"%s*:%s*"(%x+)"')
-    if not port or port < 1 or port > 65535 or not token or #token ~= 64 then return end
-    return {port=port, token=token, timeout=integer("timeout_ms") or 1500,
-            auto=data:match('"auto_long_sentence"%s*:%s*true') ~= nil,
-            minimum=integer("auto_min_length") or 12}
-end
-
-local cached_state, checked_at
-function M.state()
-    local now = os.time()
-    if not checked_at or now < checked_at or now - checked_at >= 2 then
-        cached_state = read_state()
-        checked_at = now
-    end
-    return cached_state
-end
-
-function M.valid(input, delimiter)
-    local allowed = "^[a-zA-Z0-9 '%-" .. delimiter:gsub("(%W)", "%%%1") .. "]+$"
-    return #input <= 256 and input:find("[A-Za-z]") and input:match(allowed)
-end
-
-function M.query(state, route, input)
-    local call = load_transport()
-    if not call then return end
-    local ok, reply = pcall(call, tostring(state.port), state.token, route, input, tostring(state.timeout))
-    if not ok or type(reply) ~= "string" or not reply:match('"status"%s*:%s*"ready"') then return end
-    -- serde_json emits literal UTF-8. Decode quoted JSON strings without
-    -- evaluating server output as Lua or interpreting it as Rime markup.
-    local first = reply:match('"candidate"%s*:%s*"()')
+local function json_string(reply, key)
+    local first = reply:match('"' .. key .. '"%s*:%s*"()')
     if not first then return end
     local chars, i = {}, first
     while i <= #reply do
@@ -83,6 +54,66 @@ function M.query(state, route, input)
         elseif c:byte() < 32 then return end
         chars[#chars+1] = c
         i = i+1
+    end
+end
+
+local function read_state()
+    local f = io.open(root .. "qiwo_ai_bridge.json", "rb")
+    if not f then return end
+    local data = f:read(65537)
+    f:close()
+    if not data or #data > 65536 or not data:match('"enabled"%s*:%s*true') then return end
+    local function integer(key)
+        return tonumber(data:match('"' .. key .. '"%s*:%s*(%d+)'))
+    end
+    local state = {timeout=integer("timeout_ms") or 1500,
+                   auto=data:match('"auto_long_sentence"%s*:%s*true') ~= nil,
+                   minimum=integer("auto_min_length") or 12}
+    if json_string(data, "mode") == "direct" then
+        state.path = json_string(data, "config_path")
+        if data:match('"transport_file"%s*:') then
+            local file = json_string(data, "transport_file")
+            if not file then return end
+            local hash, ext = file:match("^qiwo_ai_transport_(%x+)%.(%a+)$")
+            if not hash or #hash ~= 12 or (ext ~= "dylib" and ext ~= "dll" and ext ~= "so") then return end
+            state.transport_file = file
+        end
+        if state.path then return state end
+        return
+    end
+    state.port = integer("port")
+    state.token = data:match('"token"%s*:%s*"(%x+)"')
+    if state.port and state.port >= 1 and state.port <= 65535 and state.token and #state.token == 64 then
+        return state
+    end
+end
+
+local cached_state, checked_at
+function M.state()
+    local now = os.time()
+    if (cached_state and cached_state.path) or not checked_at or now < checked_at or now - checked_at >= 2 then
+        cached_state = read_state()
+        checked_at = now
+    end
+    return cached_state
+end
+
+function M.valid(input, delimiter)
+    local allowed = "^[a-zA-Z0-9 '%-" .. delimiter:gsub("(%W)", "%%%1") .. "]+$"
+    return #input <= 256 and input:find("[A-Za-z]") and input:match(allowed)
+end
+
+function M.query(state, route, input)
+    local call = load_transport(state)
+    if not call then return end
+    local ok, reply
+    if state.path then
+        ok, reply = pcall(call, state.path, route, input)
+    else
+        ok, reply = pcall(call, tostring(state.port), state.token, route, input, tostring(state.timeout))
+    end
+    if ok and type(reply) == "string" and reply:match('"status"%s*:%s*"ready"') then
+        return json_string(reply, "candidate")
     end
 end
 return M

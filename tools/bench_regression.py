@@ -2,7 +2,7 @@
 """Isolated five-category librime regression suite; --gram enables model assertions.
 
 Requires PyYAML (same dependency as validate.py) and a Lua/octagram-enabled librime.
-The AI probe uses loopback and the sibling companion native transport source
+The AI probe uses direct and loopback modes and the sibling companion native transport source
 (or a built module set via QIWO_AI_TEST_TRANSPORT). No public network is used.
 Each native worker runs in its own process. Logs and JSON are retained outside the
 repository. Commit/selection checks run after every no-learning corpus comparison.
@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 from rime_runtime import Rime, find_library
@@ -258,7 +259,7 @@ def check_hidden_hints(runtime, show_comment=True):
     return rows
 
 
-def prepare_ai_probe(user):
+def prepare_ai_probe(user, direct):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import secrets
     import threading
@@ -269,11 +270,20 @@ def prepare_ai_probe(user):
             pass
 
         def do_POST(self):
-            assert self.headers["X-Qiwo-Token"] == token
-            code = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["input"]
-            calls.append((self.path, code))
-            pending = self.path.endswith("async_query") and calls.count((self.path, code)) == 1
-            payload = {"status":"pending"} if pending else {"status":"ready", "candidate":"混排 API"}
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if direct:
+                assert self.path == "/v1/chat/completions"
+                code = request["messages"][1]["content"]
+                calls.append((self.path, code))
+                if code == "jintiantianqihenhao":
+                    time.sleep(0.5)
+                payload = {"choices": [{"message": {"content": "**混排 API**"}}]}
+            else:
+                assert self.headers["X-Qiwo-Token"] == token
+                code = request["input"]
+                calls.append((self.path, code))
+                pending = self.path.endswith("async_query") and calls.count((self.path, code)) == 1
+                payload = {"status":"pending"} if pending else {"status":"ready", "candidate":"混排 API"}
             body = json.dumps(payload, ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
@@ -287,38 +297,68 @@ def prepare_ai_probe(user):
     if os.environ.get("QIWO_AI_TEST_TRANSPORT"):
         shutil.copyfile(os.environ["QIWO_AI_TEST_TRANSPORT"], native)
     else:
-        source = ROOT.parent / "qiwo-companion/src-tauri/ai_transport.rs"
-        subprocess.run(["rustc", "--edition=2021", "--crate-type=cdylib", str(source), "-o", str(native)], check=True)
+        crate = ROOT.parent / "qiwo-companion/src-tauri/ai-transport"
+        command = ["cargo", "build", "--locked", "--release", "--manifest-path", str(crate / "Cargo.toml")]
+        result = subprocess.run(command + ["--message-format=json"], check=True, capture_output=True, text=True)
+        artifact = next(f for line in result.stdout.splitlines() for f in json.loads(line).get("filenames", [])
+                        if Path(f).name in (native.name, "lib" + native.name))
+        shutil.copyfile(artifact, native)
     (user / "qiwo_ai_enabled.yaml").write_text("patch:\n  __include: qiwo_ai:/components\n")
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     state = user / "qiwo_ai_bridge.json"
     state.touch(mode=0o600)
-    state.write_text(json.dumps(dict(enabled=True, token=token, port=server.server_port,
-                                     auto_long_sentence=True, auto_min_length=12,
-                                     auto_debounce_ms=250, timeout_ms=1500)))
+    meta = dict(enabled=True, auto_long_sentence=True, auto_min_length=12, timeout_ms=1500)
+    if direct:
+        config = user.parent / "ai-fallback.json"
+        config.touch(mode=0o600)
+        config.write_text(json.dumps(dict(meta, base_url=f"http://127.0.0.1:{server.server_port}/v1",
+                                          auto_debounce_ms=100)))
+        digest = hashlib.sha256(native.read_bytes()).hexdigest()[:12]
+        versioned = native.with_name(f"qiwo_ai_transport_{digest}.{ext}")
+        native.rename(versioned)
+        meta.update(mode="direct", config_path=str(config), transport_file=versioned.name)
+    else:
+        meta.update(token=token, port=server.server_port)
+    state.write_text(json.dumps(meta))
     return server, calls
 
-def check_ai_probe(runtime, calls):
+def check_ai_probe(runtime, calls, direct):
+    manual = "/v1/chat/completions" if direct else "/v1/rewrite"
     code = "jintiantianqihenhao"
     runtime.query("nihao")
     assert not calls
     assert runtime.simulate(runtime.sid, b"{Control+Shift+G}")
     assert runtime.snapshot()["candidates"][0] == ("混排 API", "[AI]"), (runtime.snapshot(), calls, runtime.property("qiwo_ai_input"))
     assert runtime.snapshot()["preedit"] == "nihao"
-    assert ("/v1/rewrite", "nihao") in calls
+    assert (manual, "nihao") in calls
     mixed = "woyong`useState`guanli"
     runtime.query(mixed)
-    runtime.simulate(runtime.sid, b"{Control+Shift+G}")
+    runtime.simulate(runtime.sid, b"{Control+Shift+g}")
     assert runtime.snapshot()["top1"] == "混排 API", runtime.snapshot()
     assert runtime.snapshot()["preedit"] == mixed
-    assert ("/v1/rewrite", mixed) in calls
+    assert (manual, mixed) in calls
+    start = time.monotonic()
     first = runtime.query(code)
+    elapsed = time.monotonic() - start
+    if direct:
+        print(f"direct cold async query {elapsed * 1000:.2f} ms")
+        assert elapsed < 0.4
     assert all(comment != "[AI]" for _, comment in first["candidates"]), first
+    deadline = time.monotonic() + 3
+    if direct:
+        # Replaying the keys before debounce expires would replace the pending
+        # sentence with each prefix. Leave the input idle until HTTP starts.
+        while (manual, code) not in calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert (manual, code) in calls, calls
     again = runtime.query(code)
+    while direct and ("混排 API", "[AI]") not in again["candidates"] and time.monotonic() < deadline:
+        time.sleep(0.15)
+        again = runtime.query(code)
     assert first["top1"] == again["top1"]
     assert again["candidates"][1] == ("混排 API", "[AI]"), again
-    assert ("/v1/async_query", code) in calls
+    assert (manual if direct else "/v1/async_query", code) in calls
     runtime.schema("rime_frost_double_pinyin_flypy")
     count = len(calls)
     runtime.query("woys")
@@ -348,7 +388,7 @@ def worker(args):
     # State isolation must not inherit a model that may later be bundled locally.
     if target.exists() or target.is_symlink():
         target.unlink()
-    if args.worker not in ("offline", "desktop-defaults", "ai-bridge"):
+    if args.worker not in ("offline", "desktop-defaults", "ai-bridge", "ai-direct"):
         shutil.copyfile(user / "qiwo_grammar.wanxiang.yaml", user / "qiwo_grammar.yaml")
         target.symlink_to(args.gram)
     else:
@@ -367,21 +407,21 @@ def worker(args):
                 patch += ('  "pinyin_exact_hint/spelling_hints": 0\n'
                           '  "pinyin_exact_hint/always_show_comments": false\n')
         (user / (schema + ".custom.yaml")).write_text(patch)
-    if args.worker == "ai-bridge":
-        server, calls = prepare_ai_probe(user)
+    if args.worker in ("ai-bridge", "ai-direct"):
+        server, calls = prepare_ai_probe(user, args.worker == "ai-direct")
     runtime = Rime(args.lib, user)
     runtime.schema("rime_frost")
     import yaml
     compiled = yaml.safe_load((user / "build/rime_frost.schema.yaml").read_text())
-    if args.worker == "ai-bridge":
+    if args.worker in ("ai-bridge", "ai-direct"):
         try:
-            check_ai_probe(runtime, calls)
+            check_ai_probe(runtime, calls, args.worker == "ai-direct")
         finally:
             runtime.close()
             server.shutdown()
             server.server_close()
             (user / "qiwo_ai_bridge.json").unlink()
-        (args.output_dir / "ai-bridge.json").write_text(json.dumps(dict(passed=True)))
+        (args.output_dir / (args.worker + ".json")).write_text(json.dumps(dict(passed=True)))
         print("PASS native AI manual #1, async #2, flypy isolation")
         return
     assert "ai_fallback" not in str(compiled["engine"]), "Disabled schema loaded AI components"
@@ -677,7 +717,7 @@ def main():
         help="fresh artifact directory; default system temporary directory",
     )
     parser.add_argument(
-        "--worker", choices=["ai-bridge", "offline", "desktop-defaults", "wanxiang", "hidden-hints", "hidden-fallback"], help=argparse.SUPPRESS
+        "--worker", choices=["ai-bridge", "ai-direct", "offline", "desktop-defaults", "wanxiang", "hidden-hints", "hidden-fallback"], help=argparse.SUPPRESS
     )
     args = parser.parse_args()
     args.lib = find_library(args.lib)
@@ -717,7 +757,7 @@ def main():
         return 1
     print("PASS 1/5 structure validation", flush=True)
     reports = {}
-    for state in ["offline", "desktop-defaults"] + (["ai-bridge", "wanxiang", "hidden-hints", "hidden-fallback"] if args.gram else []):
+    for state in ["offline", "desktop-defaults"] + (["ai-bridge", "ai-direct", "wanxiang", "hidden-hints", "hidden-fallback"] if args.gram else []):
         log = args.output_dir / (state + ".stdout.log")
         cmd = [
             sys.executable,
