@@ -144,3 +144,11 @@ Claude模型	# added:2026-12
 Codex终端	# added:2026-12
 DeepSeek模型	# added:2026-12
 TypeScript类型	# added:2026-12
+
+# === 2026-12-13 ===
+端侧智能	# added:2026-12
+甲亢哥	# added:2026-12
+智能涌现	# added:2026-12
+数字游牧	# added:2026-12
+MiniMax	# added:2026-12
+mcpfs	# added:2026-12

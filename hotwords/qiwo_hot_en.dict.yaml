@@ -35,6 +35,7 @@ LLM	LLM	800
 LangGraph	LangGraph	800
 LoRA	LoRA	800
 MCP	MCP	800
+MiniMax	MiniMax	800
 NextJS	NextJS	800
 NodeJS	NodeJS	800
 Ollama	Ollama	800
@@ -62,6 +63,7 @@ URL	URL	800
 WebAssembly	WebAssembly	800
 XML	XML	800
 YAML	YAML	800
+mcpfs	mcpfs	800
 npm	npm	800
 pip	pip	800
 useState	useState	800

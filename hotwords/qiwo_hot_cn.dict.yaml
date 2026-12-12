@@ -30,10 +30,12 @@ sort: by_weight
 推理加速	tui li jia su	800
 推理预算	tui li yu suan	800
 提示词工程	ti shi ci gong cheng	800
+数字游牧	shu zi you mu	800
 无服务器计算	wu fu wu qi ji suan	800
 智能体	zhi neng ti	800
 智能体工作流	zhi neng ti gong zuo liu	800
 智能体编排	zhi neng ti bian pai	800
+智能涌现	zhi neng yong xian	800
 本地推理	ben di tui li	800
 检索增强生成	jian suo zeng qiang sheng cheng	800
 模型上下文协议	mo xing shang xia wen xie yi	800
@@ -44,8 +46,10 @@ sort: by_weight
 流式输出	liu shi shu chu	800
 测试时计算	ce shi shi ji suan	800
 混合检索	hun he jian suo	800
+甲亢哥	jia kang ge	800
 知识蒸馏	zhi shi zheng liu	800
 稀疏注意力	xi shu zhu yi li	800
+端侧智能	duan ce zhi neng	800
 端侧模型	duan ce mo xing	800
 结构化输出	jie gou hua shu chu	800
 视觉语言模型	shi jue yu yan mo xing	800
