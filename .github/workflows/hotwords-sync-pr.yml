@@ -1,0 +1,61 @@
+name: Sync generated hotword layers
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - hotwords/hotwords_inbox.txt
+      - hotwords/rejected.txt
+      - hotwords/pronunciation_overrides.tsv
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hotwords-sync-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'github-actions[bot]' &&
+      github.head_ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install 'PyYAML>=6,<7'
+      - name: Rebuild and validate
+        run: |
+          python3 tools/build_hotwords.py
+          python3 tools/build_en_inline.py
+          python3 tools/validate.py
+          python3 -m unittest discover -s tools/tests -v
+      - name: Push changed layers to the PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$EXPECTED_HEAD" ]; then
+            echo "PR head changed. Skipping stale build."
+            exit 0
+          fi
+          git add -- 'hotwords/*.dict.yaml' 'hotwords/*.txt' \
+            ':!hotwords/hotwords_inbox.txt' ':!hotwords/rejected.txt' \
+            en_dicts/en_inline.dict.yaml rime_frost.schema.yaml
+          if git diff --cached --quiet; then
+            echo "Generated layers are up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Sync generated hotword layers from inbox'
+          git -c credential.helper='!gh auth git-credential' push origin "HEAD:refs/heads/$GITHUB_HEAD_REF"

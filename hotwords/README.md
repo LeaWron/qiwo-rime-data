@@ -42,6 +42,8 @@ CI 每周一 UTC 03:17 或手动运行，仅更新 `automation/hotwords-update` 
 - 多模型每个请求超时 45 秒，失败或返回格式无效时直接尝试下一顺位。首个通过校验的结果即被采用，全部失败时回退到结构化规则。
 - 审核报告只显示命中顺位，失败日志记录顺位和错误类型或 HTTP 状态码，不输出模型名、接口地址或密钥。
 
-本地预览用 `python3 tools/discover_hotwords.py --dry-run --report /tmp/hotwords.md`，默认最多 25 条。审核 PR 中的来源和注音，保留的行随 PR 合并。删除候选后重跑构建；永久拒绝的词移入 `rejected.txt`，每行一词，英文忽略大小写。
+本地预览用 `python3 tools/discover_hotwords.py --dry-run --report /tmp/hotwords.md`，默认最多 35 条。审核 PR 中的来源和注音，保留的行随 PR 合并。永久拒绝的词移入 `rejected.txt`，每行一词，英文忽略大小写。
+
+在 GitHub 网页端编辑同仓 PR 的 `hotwords/hotwords_inbox.txt`、`hotwords/rejected.txt` 或 `hotwords/pronunciation_overrides.tsv`，直接提交到该 PR 的来源分支即可。Actions 会自动重编词典并运行校验和单测。全部通过且生成物有变化时，机器人会将生成物提交回同一分支。合并前请查看最新提交和检查结果。此流程跳过 fork PR、默认分支作为来源的 PR 和机器人触发的事件。
 
 合并到 main 后，热词数据变化会触发构建、校验和打包，也可手动运行 Publish reviewed hotwords。每次保存压缩包和 SHA256SUMS 到 Actions artifact；配置对 LeaWron/qiwo-releases 拥有 Contents 写权限的 Secret `QIWO_RELEASES_TOKEN` 后，还会发布正式 Release。标签按 UTC 日期生成，同日追加数字序号。
