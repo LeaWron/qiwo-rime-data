@@ -1,0 +1,52 @@
+name: Review upstream Frost dictionaries
+on:
+  schedule:
+    - cron: '23 4 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: upstream-frost-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install 'PyYAML>=6,<7'
+      - name: Sync allowlisted dictionaries
+        id: sync
+        run: |
+          git clone --depth 1 https://github.com/gaboolic/rime-frost.git /tmp/upstream-rime-frost
+          python3 tools/sync_upstream_frost.py --upstream-dir /tmp/upstream-rime-frost --report /tmp/upstream-frost-pr.md
+          if ! git diff --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Rebuild and validate offline
+        run: |
+          python3 tools/build_en_inline.py
+          python3 tools/build_hotwords.py
+          python3 tools/validate.py
+          python3 -m unittest discover -s tools/tests -v
+      - uses: peter-evans/create-pull-request@v8
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          base: main
+          branch: automation/upstream-frost-sync
+          title: Review upstream Frost dictionary changes
+          commit-message: Sync allowlisted Frost dictionaries and derived layers
+          body-path: /tmp/upstream-frost-pr.md
+          add-paths: |
+            cn_dicts/*.dict.yaml
+            cn_dicts_cell/*.dict.yaml
+            optional_dicts/cn_dicts_cell/*.dict.yaml
+            en_dicts/en.dict.yaml
+            en_dicts/en_ext.dict.yaml
+            en_dicts/en_inline.dict.yaml
+            rime_frost.schema.yaml
+            hotwords/qiwo_hot_*.dict.yaml
+            hotwords/qiwo_hot_*.txt
+            hotwords/archived.txt
