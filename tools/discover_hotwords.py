@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -95,12 +97,12 @@ def wiki(raw):
             yield Item(word, "general", f"中文维基热门页面 · {word}", "中文维基")
 
 
-def request(url, data=None, headers=None):
+def request(url, data=None, headers=None, *, timeout=25):
     req = urllib.request.Request(url, data=data, headers={
         "User-Agent": "QiwoHotwords/1.0 (+https://github.com/LeaWron/qiwo-rime-data)",
         **(headers or {}),
     })
-    with urllib.request.urlopen(req, timeout=25) as response:
+    with urllib.request.urlopen(req, timeout=timeout) as response:
         raw = response.read(8_000_001)
     if len(raw) > 8_000_000:
         raise ValueError("response too large")
@@ -130,12 +132,43 @@ def collect(today):
             stats[source] = f"取得 {len(rows)} 条"
             groups.append(rows)
         except Exception as exc:
-            stats[source] = f"抓取失败（{type(exc).__name__}）"
+            stats[source] = f"抓取失败（{error_label(exc)}）"
             print(f"WARNING {source}: {stats[source]}", file=sys.stderr)
     return [r for group in zip_longest(*groups) for r in group if r], stats
 
 
+def error_label(exc):
+    # Never include URLs, response bodies, or exception messages in CI logs.
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"HTTPError (HTTP {exc.code})"
+    if isinstance(exc, urllib.error.URLError):
+        return f"URLError ({type(exc.reason).__name__})"
+    return type(exc).__name__
+
+
+def request_llm(url, payload, key):
+    body = json.dumps(payload, ensure_ascii=False).encode()
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    delays = (5, 10)
+    for attempt in range(len(delays) + 1):
+        try:
+            return request(url, body, headers, timeout=120)
+        except (TimeoutError, urllib.error.URLError) as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                retry = exc.code == 429 or 500 <= exc.code < 600
+            else:
+                retry = isinstance(getattr(exc, "reason", exc), TimeoutError)
+            if not retry or attempt == len(delays):
+                raise
+            delay = delays[attempt]
+            print(f"WARNING LLM: {error_label(exc)}, retry {attempt + 1}/2 in {delay}s",
+                  file=sys.stderr)
+            time.sleep(delay)
+
+
 def refine(pool, key, limit):
+    # Preserve the interleaved source rankings after local filtering and deduplication.
+    pool = [Item(r.word, r.category, r.reason[:80], r.source) for r in pool[:100]]
     base = os.getenv("HOTWORDS_LLM_BASE_URL") or "https://api.openai.com/v1"
     instruction = (
         '只返回 JSON 数组 [{"word":"词条","category":"ai|tech|general","reason":"简短理由","source":"原来源名"}]。'
@@ -147,11 +180,13 @@ def refine(pool, key, limit):
         {"role": "system", "content": instruction},
         {"role": "user", "content": json.dumps([asdict(r) for r in pool], ensure_ascii=False)},
     ]}
-    raw = request(base.rstrip("/") + "/chat/completions", json.dumps(payload).encode(),
-                  {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    rows = json.loads(json.loads(raw)["choices"][0]["message"]["content"])
-    if not isinstance(rows, list):
+    raw = request_llm(base.rstrip("/") + "/chat/completions", payload, key)
+    content = json.loads(raw)["choices"][0]["message"]["content"]
+    # Ignore Markdown fences and commentary outside the outer array.
+    start, end = content.find("["), content.rfind("]")
+    if start < 0 or end < start:
         raise ValueError("expected array")
+    rows = json.loads(content[start:end + 1])
     selected = []
     for row in rows:
         if not isinstance(row, dict) or set(row) != {"word", "category", "reason", "source"}:
@@ -187,7 +222,7 @@ def choose(rows, known, limit):
             selected = refine(pool, key, limit)
             mode = "LLM 提纯模式"
         except Exception as exc:
-            print(f"WARNING LLM: {type(exc).__name__}", file=sys.stderr)
+            print(f"WARNING LLM: {error_label(exc)}, falling back to rules", file=sys.stderr)
     result = []
     seen_words = set()
     for r in selected:

@@ -1,12 +1,14 @@
 """Offline tests for discovery, source grounding, and review output."""
 import datetime as dt
+import io
 import json
 import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
+from urllib.error import HTTPError, URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import discover_hotwords as d
@@ -70,6 +72,41 @@ class DiscoveryTests(unittest.TestCase):
                     rows, mode = d.choose(pool, set(), 25)
                     self.assertEqual([r.word for r in rows], ["NewKit"])
                     self.assertEqual(mode, "结构化规则降级模式")
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "fixture"}, clear=True)
+    def test_retry_and_fenced_array(self):
+        item = d.Item("NewKit", "tech", "SDK", "GitHub")
+        content = "推荐如下：\n```json\n" + json.dumps([vars(item)]) + "\n```\n以上。"
+        response = json.dumps({"choices": [{"message": {"content": content}}]})
+        for error in (TimeoutError(), URLError(TimeoutError()), HTTPError("", 429, "", {}, None)):
+            with self.subTest(error=error), patch.object(d.time, "sleep") as sleep, \
+                    patch.object(d, "request", side_effect=[error, response]) as req:
+                self.assertEqual(d.choose([item], set(), 25), ([item], "LLM 提纯模式"))
+                sleep.assert_called_once_with(5)
+                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [120, 120])
+
+    @patch.dict(os.environ, {"HOTWORDS_LLM_API_KEY": "private-key"}, clear=True)
+    def test_retry_exhaustion_and_redaction(self):
+        item = d.Item("NewKit", "tech", "SDK", "GitHub")
+        for code, waits in [(503, [5, 10]), (401, []), (None, [5, 10])]:
+            error = HTTPError("", code, "private-key", {}, None) if code else TimeoutError("private-key")
+            with self.subTest(code=code), patch.object(d.time, "sleep") as sleep, \
+                    patch.object(d, "request", side_effect=error) as req, \
+                    patch("sys.stderr", new_callable=io.StringIO) as log:
+                self.assertEqual(d.choose([item], set(), 25), ([item], "结构化规则降级模式"))
+                self.assertEqual(req.call_count, len(waits) + 1)
+                self.assertEqual(sleep.call_args_list, [call(n) for n in waits])
+                self.assertIn(f"HTTP {code}" if code else "TimeoutError", log.getvalue())
+                self.assertNotIn("private-key", log.getvalue())
+
+    def test_llm_context_limits(self):
+        pool = [d.Item(f"Kit{i}", "tech", "长" * 200, "GitHub") for i in range(110)]
+        response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
+        with patch.object(d, "request", return_value=response) as req:
+            d.refine(pool, "fixture", 25)
+        sent = json.loads(json.loads(req.call_args.args[1])["messages"][1]["content"])
+        self.assertEqual([r["word"] for r in sent], [r.word for r in pool[:100]])
+        self.assertTrue(all(len(r["reason"]) == 80 for r in sent))
 
     def test_inbox_and_report(self):
         with tempfile.TemporaryDirectory() as work:
