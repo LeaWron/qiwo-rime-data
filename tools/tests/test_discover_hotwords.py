@@ -25,6 +25,7 @@ class DiscoveryTests(unittest.TestCase):
                          ["Org", "Qwen4"])
         words = ["流光引擎", "Wikipedia:介绍", "Special:搜索", "首页", "2026年12月",
                  "2026年世界盃", "某某遇害案", "某某事件", "123", "一二三四五六七", "含 空格", "https://x", "2026"]
+        words.extend(["臺南縣", "臺灣", "吳克群", "信號2", "國會", "張嘉郡", "百日謊言", "夢響年代"])
         raw = {"items": [{"articles": [{"article": w} for w in words]}]}
         self.assertEqual([r.word for r in d.wiki(json.dumps(raw))], ["流光引擎"])
 
@@ -116,7 +117,7 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual((rows, mode), ([item], "LLM 提纯模式（第 2 个候选模型命中）"))
                 self.assertEqual([json.loads(c.args[1])["model"] for c in req.call_args_list],
                                  ["private-a", "private-b"])
-                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [45, 45])
+                self.assertEqual([c.kwargs["timeout"] for c in req.call_args_list], [60, 60])
                 sleep.assert_not_called()
                 self.assertNotIn("private-", log.getvalue())
                 self.assertNotIn("secret-key", log.getvalue())
@@ -140,9 +141,21 @@ class DiscoveryTests(unittest.TestCase):
         response = json.dumps({"choices": [{"message": {"content": "[]"}}]})
         with patch.object(d, "request", return_value=response) as req:
             d.refine(pool, "fixture", 25, "test", single=True)
-        sent = json.loads(json.loads(req.call_args.args[1])["messages"][1]["content"])
-        self.assertEqual([r["word"] for r in sent], [r.word for r in pool[:100]])
-        self.assertTrue(all(len(r["reason"]) == 80 for r in sent))
+        payload = json.loads(req.call_args.args[1])
+        self.assertEqual(payload["temperature"], 0.2)
+        self.assertEqual(payload["max_tokens"], 1600)
+        sent = json.loads(payload["messages"][1]["content"])
+        self.assertEqual(sent, [[r.word, "tech", "长" * 50, "GitHub"] for r in pool[:45]])
+
+    def test_source_balance_and_wiki_cap(self):
+        sources = ["中文维基", "GitHub", "Hugging Face", "少数派", "阮一峰", "量子位"]
+        pool = [d.Item(f"Kit{i}", "tech", "", source) for source in sources for i in range(30)]
+        selected = d.llm_candidates(pool)
+        for source in sources:
+            count = 5 if source == "中文维基" else 8
+            self.assertEqual([r.word for r in selected if r.source == source],
+                             [f"Kit{i}" for i in range(count)])
+        self.assertEqual(len(d.llm_candidates(pool[:30])), 5)
 
     def test_inbox_and_report(self):
         with tempfile.TemporaryDirectory() as work:
