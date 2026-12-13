@@ -273,7 +273,14 @@ def prepare_ai_probe(user, direct):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if direct:
                 assert self.path == "/v1/chat/completions"
-                code = request["messages"][1]["content"]
+                message = request["messages"][-1]["content"]
+                code = message.splitlines()[0].removeprefix("拼音: ")
+                if code in ("nihao", "jintiantianqihenhao"):
+                    assert "\n音节: " in message
+                    if code == "nihao":
+                        assert "\n纠错提示: " in message and "本地候选:" not in message
+                    else:
+                        assert "\n本地候选: " in message and "纠错提示:" not in message
                 calls.append((self.path, code))
                 if code == "jintiantianqihenhao":
                     time.sleep(0.5)
@@ -281,6 +288,8 @@ def prepare_ai_probe(user, direct):
             else:
                 assert self.headers["X-Qiwo-Token"] == token
                 code = request["input"]
+                if code in ("nihao", "jintiantianqihenhao"):
+                    assert request["preedit"] and 1 <= len(request["candidates"]) <= 3
                 calls.append((self.path, code))
                 pending = self.path.endswith("async_query") and calls.count((self.path, code)) == 1
                 payload = {"status":"pending"} if pending else {"status":"ready", "candidate":"混排 API"}

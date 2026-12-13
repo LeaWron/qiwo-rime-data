@@ -145,25 +145,49 @@ assert(loads == 5)
 clock=14
 bridge.query(state,"rewrite","abc")
 assert(loads == 8)
-local reply
-package.loadlib=function() return function() if not reply then error("transport") end; return reply end end
+local reply, args
+package.loadlib=function() return function(...) args={...}; if not reply then error("transport") end; return reply end end
 package.loaded.ai_fallback_bridge=nil
 bridge=require("ai_fallback_bridge")
 assert(not bridge.query(state,"rewrite","abc"))
 reply=[[{"status":"ready","candidate":"A\n\t\r\u4e2d\ud83d\ude00"}]]
 assert(bridge.query(state,"rewrite","abc") == "A\n\t\r中😀")
+assert(#args == 5)
+bridge.query(direct,"rewrite","abc",{})
+assert(#args == 3)
+local hints={preedit="a bc‸",candidates={'中"\\\n',"乙","丙","丁"}}
+bridge.query(direct,"rewrite","abc",hints)
+assert(#args == 4 and args[4] == [=[{"preedit":"a bc","candidates":["中\u0022\u005c\u000a","乙","丙"]}]=])
+local encoded=args[4]
+bridge.query(state,"rewrite","abc",hints)
+assert(#args == 6 and args[6] == encoded)
 assert(bridge.valid("a|b","|") and not bridge.valid("a`b","|"))
 io.open, os.time, package.loadlib = real_open, real_time, real_loadlib
 local filter, fe = init("ai_fallback_translator",{["inline_en/delimiter"]="|"})
 fe.engine.context.input="a|b"
 bridge.state=function() return {auto=true, minimum=1} end
-bridge.query=function() return "安" end
+local captured
+bridge.query=function(_,_,_,context) captured=context; return "安" end
 assert(#run(filter,stream({cn}),fe) == 1)
 assert(run(filter,stream({}),fe)[1].text == "安")
 local ap=require("ai_fallback_processor")
 KeyEvent=function(key) assert(key == "Control+Shift+G"); return {repr=function() return key end} end
 fe.engine.context.update_notifier={connect=function() end}
 ap.init(fe)
+local rows={{text="甲",preedit="a b"},{type="ai_fallback",text="旧"},{text="乙"},{text="丙"},{text="丁"}}
+local result=run(filter,stream(rows),fe)
+assert(result[1]==rows[1] and result[2].text=="安" and result[6]==rows[5])
+assert(captured.preedit=="a b" and table.concat(captured.candidates)=="甲乙丙")
+local ctx=fe.engine.context
+ctx.caret_pos=3
+ctx.refresh_non_confirmed_composition=function() end
+ctx.composition={empty=function() return false end,back=function()
+    return {menu={get_candidate_at=function(_,i) return rows[i+1] end}}
+end}
+ctx.input="abc"
+assert(ap.func(KeyEvent("Control+Shift+G"),fe)==1 and table.concat(captured.candidates)=="甲乙丙")
+ctx.composition=nil
+assert(ap.func(KeyEvent("Control+Shift+G"),fe)==1 and #captured.candidates==0)
 
 local reads={}
 io.open=function(path)

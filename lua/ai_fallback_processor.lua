@@ -19,7 +19,21 @@ function M.func(key, env)
     if not bridge.valid(code, env.delimiter) or ctx.caret_pos ~= #code or ctx:get_option("ascii_mode") then return 2 end
     local state = bridge.state()
     if not state then return 2 end
-    local text = bridge.query(state, "rewrite", code)
+    local context = {candidates = {}}
+    pcall(function() context.preedit = ctx:get_preedit().text end)
+    pcall(function()
+        local composition = ctx.composition
+        if not composition or composition:empty() then return end
+        local menu = composition:back().menu
+        if not menu then return end
+        for i = 0, 3 do
+            local cand = menu:get_candidate_at(i)
+            if not cand then break end
+            bridge.add_candidate(context, cand)
+            if #context.candidates == 3 then break end
+        end
+    end)
+    local text = bridge.query(state, "rewrite", code, context)
     if text then
         local segmented = code:find(env.delimiter, 1, true) ~= nil
         if segmented then ctx:clear() end

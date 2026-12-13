@@ -110,15 +110,41 @@ function M.valid(input, delimiter)
     return #input <= 256 and input:find("[A-Za-z]") and input:match(allowed)
 end
 
-function M.query(state, route, input)
+function M.add_candidate(context, cand)
+    if not cand or cand.type == "ai_fallback" or not cand.text or cand.text == "" then return end
+    if not context.preedit or context.preedit == "" then context.preedit = cand.preedit end
+    for _, text in ipairs(context.candidates) do
+        if text == cand.text then return end
+    end
+    table.insert(context.candidates, cand.text)
+end
+
+local function quote(text)
+    return '"' .. text:gsub('[%z\1-\31"\\]', function(c)
+        return string.format("\\u%04x", c:byte())
+    end) .. '"'
+end
+
+local function encode(context)
+    if not context then return end
+    local fields, items = {}, {}
+    local preedit = (context.preedit or ""):gsub("%s+$", ""):gsub("‸$", ""):gsub("[|^]$", ""):gsub("%s+$", "")
+    if preedit ~= "" then fields[1] = '"preedit":' .. quote(preedit) end
+    for _, text in ipairs(context.candidates or {}) do
+        if text ~= "" then items[#items+1] = quote(text) end
+        if #items == 3 then break end
+    end
+    if #items > 0 then fields[#fields+1] = '"candidates":[' .. table.concat(items, ",") .. ']' end
+    if #fields > 0 then return "{" .. table.concat(fields, ",") .. "}" end
+end
+
+function M.query(state, route, input, context)
     local call = load_transport(state)
     if not call then return end
-    local ok, reply
-    if state.path then
-        ok, reply = pcall(call, state.path, route, input)
-    else
-        ok, reply = pcall(call, tostring(state.port), state.token, route, input, tostring(state.timeout))
-    end
+    local args = state.path and {state.path, route, input}
+        or {tostring(state.port), state.token, route, input, tostring(state.timeout)}
+    args[#args+1] = encode(context)
+    local ok, reply = pcall(call, table.unpack(args))
     if ok and type(reply) == "string" and reply:match('"status"%s*:%s*"ready"') then
         return json_string(reply, "candidate")
     end
