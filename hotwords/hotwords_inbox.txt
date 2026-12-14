@@ -152,3 +152,26 @@ TypeScript类型	# added:2026-12
 数字游牧	# added:2026-12
 MiniMax	# added:2026-12
 mcpfs	# added:2026-12
+
+# === 2026-12-15 ===
+调库侠	# added:2026-12
+手搓算子	# added:2026-12
+赛博女鬼	# added:2026-12
+日子人	# added:2026-12
+杠杆赚	# added:2026-12
+光引擎	# added:2026-12
+彩色光学	# added:2026-12
+智效比	# added:2026-12
+虚拟细胞	# added:2026-12
+细胞外囊泡	# added:2026-12
+登月计划	# added:2026-12
+模型竞技场	# added:2026-12
+Qwen4	# added:2026-12
+unsloth	# added:2026-12
+CohereLabs	# added:2026-12
+MiniMaxAI	# added:2026-12
+Nanbeige	# added:2026-12
+kandinskylab	# added:2026-12
+Lyra	# added:2026-12
+iDroid	# added:2026-12
+simbox	# added:2026-12
