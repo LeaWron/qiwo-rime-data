@@ -5,6 +5,7 @@ version: "1"
 sort: by_weight
 ...
 API	API	800
+ActionMeshV2	ActionMeshV2	800
 Agentic	Agentic	800
 Anthropic	Anthropic	800
 CLI	CLI	800
@@ -18,6 +19,7 @@ Codex	Codex	800
 Copilot	Copilot	800
 Cursor	Cursor	800
 DeepSeek	DeepSeek	800
+DeskDive	DeskDive	800
 Docker	Docker	800
 FastAPI	FastAPI	800
 GGUF	GGUF	800
@@ -40,12 +42,14 @@ NextJS	NextJS	800
 NodeJS	NodeJS	800
 Ollama	Ollama	800
 OpenAI	OpenAI	800
+OpenEvals	OpenEvals	800
 PDF	PDF	800
 PNG	PNG	800
 PostgreSQL	PostgreSQL	800
 PyTorch	PyTorch	800
 Python	Python	800
 Qwen	Qwen	800
+Qwen4	Qwen4	800
 RAG	RAG	800
 RGB	RGB	800
 React	React	800
@@ -58,13 +62,16 @@ SSH	SSH	800
 SVG	SVG	800
 Svelte	Svelte	800
 TensorFlow	TensorFlow	800
+TinyASR	TinyASR	800
 TypeScript	TypeScript	800
 URL	URL	800
 WebAssembly	WebAssembly	800
 XML	XML	800
 YAML	YAML	800
+freefall	freefall	800
 mcpfs	mcpfs	800
 npm	npm	800
 pip	pip	800
+skyfall	skyfall	800
 useState	useState	800
 vLLM	vLLM	800

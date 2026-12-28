@@ -152,3 +152,24 @@ TypeScript类型	# added:2026-12
 数字游牧	# added:2026-12
 MiniMax	# added:2026-12
 mcpfs	# added:2026-12
+
+# === 2026-12-28 ===
+词元券	# added:2026-12
+番茄系	# added:2026-12
+大睡理论	# added:2026-12
+打金	# added:2026-12
+AI管家	# added:2026-12
+黑客松	# added:2026-12
+跨屏共享	# added:2026-12
+超大杯	# added:2026-12
+四卡三待	# added:2026-12
+红枫三摄	# added:2026-12
+数学末日	# added:2026-12
+无限期合同	# added:2026-12
+freefall	# added:2026-12
+OpenEvals	# added:2026-12
+TinyASR	# added:2026-12
+Qwen4	# added:2026-12
+ActionMeshV2	# added:2026-12
+DeskDive	# added:2026-12
+skyfall	# added:2026-12
