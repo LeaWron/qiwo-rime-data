@@ -1,5 +1,6 @@
 # Rime table
 # coding: utf-8
+AI管家	aigrjx	800
 AI编程	aibmig	800
 API密钥	apimiyc	800
 Claude模型	claudemoxk	800
